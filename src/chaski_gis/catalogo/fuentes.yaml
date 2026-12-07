@@ -1,0 +1,202 @@
+# Catálogo de fuentes de Chaski GIS by AndeanX.
+# tipo: arcgis_rest (se explora y descarga con web_explorar_arcgis / web_descargar_arcgis), wms (web_capas_wms y
+# qgis_cargar_servicio), stac (web_buscar_imagenes), herramienta (tiene su propia función) o portal (descarga manual).
+# "prueba" es la dirección que revisa la verificación automática. Para sumar una fuente, agrega un bloque y abre un PR.
+fuentes:
+  - id: geocatmin
+    nombre: GEOCATMIN (INGEMMET)
+    descripcion: Geología 50k y 100k integrada, fallas, geomorfología, geoquímica, geofísica, aeromagnetometría, hidrogeología, peligros geológicos, catastro minero, proyectos mineros y boletines del Perú
+    temas: [geologia, fallas, geoquimica, geofisica, catastro minero, concesiones, peligros geologicos, movimientos en masa, hidrogeologia, geomorfologia, mineria, litologia]
+    region: [peru]
+    tipo: arcgis_rest
+    url: https://geocatmin.ingemmet.gob.pe/arcgis/rest/services
+    prueba: https://geocatmin.ingemmet.gob.pe/arcgis/rest/services?f=json
+    pistas:
+      - SERV_GEOLOGIA_50K_INTEGRADA y SERV_GEOLOGIA_100K_INTEGRADA (unidades geológicas)
+      - SERV_GEOLOGIA_FALLAS, SERV_GEOMORFOLOGIA, SERV_GEOQUIMICA, SERV_AEROMAGNETIICO
+      - SERV_CATASTRO_MINERO_WGS84 (concesiones), SERV_CARTERA_PROYECTOS_MINEROS
+      - SERV_IMG_SUSCEP_MOV_MASA y SERV_IMG_SUSCEP_INUN_FLUVIAL (susceptibilidad)
+    licencia: Datos públicos de INGEMMET; citar la fuente
+
+  - id: ign-idep
+    nombre: IGN, Infraestructura de Datos Espaciales del Perú
+    descripcion: Cartografía base 1:100 000, 1:500 000 y 1:25 000 (hidrografía, curvas de nivel, vías, centros poblados, límites, fisiografía, toponimia)
+    temas: [cartografia base, hidrografia, rios, curvas de nivel, vias, centros poblados, limites, toponimia, fisiografia, cuadriculas]
+    region: [peru]
+    tipo: arcgis_rest
+    url: https://www.idep.gob.pe/geoportal/rest/services
+    prueba: https://www.idep.gob.pe/geoportal/rest/services?f=json
+    pistas:
+      - DATOS_GEOESPACIALES/PERU_100K, CENTROS_POBLADOS, LÍMITES
+      - SERVICIOS_IGN/HIDROGRAFIA_100K, FISIOGRAFIA_100K, CULTURAL_100K
+    licencia: Datos públicos del IGN; citar la fuente
+
+  - id: ana-snirh
+    nombre: ANA, Sistema Nacional de Información de Recursos Hídricos
+    descripcion: Cuencas, ríos y quebradas, lagunas, estaciones hidrométricas, juntas de usuarios y fajas marginales
+    temas: [cuencas, hidrografia, rios, quebradas, lagunas, agua, estaciones, inundaciones]
+    region: [peru]
+    tipo: arcgis_rest
+    url: https://geosnirh.ana.gob.pe/server/rest/services
+    prueba: https://geosnirh.ana.gob.pe/server/rest/services?f=json
+    pistas:
+      - ws_Rios_Quebradas y las carpetas IDE, Público e Inundaciones
+    licencia: Datos públicos de la ANA; citar la fuente
+
+  - id: senamhi
+    nombre: SENAMHI (GeoServer)
+    descripcion: Capas climáticas e hidrometeorológicas (precipitación, temperatura, estaciones, pronósticos) por WMS
+    temas: [clima, precipitacion, lluvia, temperatura, estaciones meteorologicas, heladas, sequias]
+    region: [peru]
+    tipo: wms
+    url: https://idesep.senamhi.gob.pe/geoserver/ows
+    prueba: https://idesep.senamhi.gob.pe/geoserver/ows?service=WMS&request=GetCapabilities
+    licencia: Datos públicos de SENAMHI; citar la fuente
+
+  - id: cenepred-sigrid
+    nombre: CENEPRED, SIGRID
+    descripcion: Peligros, vulnerabilidad y riesgo de desastres (escenarios por lluvias, FEN, sismos) por sectores
+    temas: [riesgo, peligros, desastres, vulnerabilidad, fen, nino costero, lluvias]
+    region: [peru]
+    tipo: arcgis_rest
+    url: https://sigrid.cenepred.gob.pe/arcgis/rest/services
+    prueba: https://sigrid.cenepred.gob.pe/arcgis/rest/services?f=json
+    licencia: Datos públicos de CENEPRED; citar la fuente
+
+  - id: copernicus-dem
+    nombre: Copernicus DEM GLO-30
+    descripcion: Modelo digital de elevación mundial de 30 m, gratuito y sin cuenta (pendientes, cuencas, sombreado, perfiles)
+    temas: [dem, elevacion, topografia, relieve, pendientes, cuencas, curvas de nivel]
+    region: [mundo, peru]
+    tipo: herramienta
+    herramienta: web_dem
+    prueba: https://copernicus-dem-30m.s3.amazonaws.com/readme.html
+    licencia: Licencia Copernicus DEM GLO-30 (uso libre con atribución)
+
+  - id: sentinel-2
+    nombre: Sentinel-2 L2A (Earth Search)
+    descripcion: Imágenes satelitales de 10 m cada 5 días desde 2015, con reflectancia de superficie; solo se baja tu zona
+    temas: [imagenes satelitales, sentinel, teledeteccion, ndvi, alteracion hidrotermal, cobertura, cambio, agua]
+    region: [mundo, peru]
+    tipo: stac
+    herramienta: web_buscar_imagenes
+    url: https://earth-search.aws.element84.com/v1
+    prueba: https://earth-search.aws.element84.com/v1/collections/sentinel-2-c1-l2a
+    licencia: Copernicus Sentinel data (uso libre con atribución)
+
+  - id: worldcover
+    nombre: ESA WorldCover 10 m
+    descripcion: Mapa mundial de cobertura del suelo de 10 m (2021) con 11 clases
+    temas: [cobertura, uso de suelo, vegetacion, agua, urbano, glaciares]
+    region: [mundo, peru]
+    tipo: herramienta
+    herramienta: web_cobertura
+    prueba: https://planetarycomputer.microsoft.com/api/stac/v1/collections/esa-worldcover
+    licencia: CC BY 4.0
+
+  - id: planetary-computer
+    nombre: Microsoft Planetary Computer
+    descripcion: Catálogo STAC con Landsat, Sentinel-1 radar, MODIS, NASADEM, ALOS, ERA5 y más, sin cuenta
+    temas: [landsat, radar, sentinel-1, modis, clima, imagenes satelitales, nasadem, alos]
+    region: [mundo, peru]
+    tipo: stac
+    herramienta: web_buscar_imagenes (catalogo_stac=planetary)
+    url: https://planetarycomputer.microsoft.com/api/stac/v1
+    prueba: https://planetarycomputer.microsoft.com/api/stac/v1/collections
+    licencia: Según cada colección
+
+  - id: openstreetmap
+    nombre: OpenStreetMap (Overpass)
+    descripcion: Vías, ríos, poblados, edificios, minas, colegios, centros de salud, líneas eléctricas y cualquier etiqueta
+    temas: [vias, carreteras, rios, poblados, edificios, minas, colegios, salud, infraestructura, puentes, cumbres]
+    region: [mundo, peru]
+    tipo: herramienta
+    herramienta: web_osm
+    prueba: https://overpass-api.de/api/status
+    licencia: ODbL, © colaboradores de OpenStreetMap
+
+  # ------------------------------------------------------------------ portales (descarga manual o con cuenta)
+  - id: geogpsperu
+    nombre: GEO GPS Perú
+    descripcion: Recopilación de shapefiles del Perú (límites, geología, hidrografía, catastro, áreas naturales) para descargar
+    temas: [shapefiles, limites, hidrografia, geologia, areas naturales, catastro]
+    region: [peru]
+    tipo: portal
+    url: https://www.geogpsperu.com/
+    licencia: Revisar la fuente original de cada capa
+
+  - id: inei
+    nombre: INEI, Infraestructura de Datos Espaciales
+    descripcion: Centros poblados, límites censales, manzanas y datos de población
+    temas: [poblacion, censo, centros poblados, limites, demografia]
+    region: [peru]
+    tipo: portal
+    url: https://ide.inei.gob.pe/
+    licencia: Datos públicos del INEI
+
+  - id: geoservidor-minam
+    nombre: Geoservidor MINAM
+    descripcion: Cobertura vegetal, deforestación, ecosistemas, áreas naturales protegidas y zonificación ecológica
+    temas: [ambiente, cobertura vegetal, deforestacion, ecosistemas, areas naturales protegidas, zee]
+    region: [peru]
+    tipo: portal
+    url: https://geoservidor.minam.gob.pe/
+    licencia: Datos públicos del MINAM
+
+  - id: chirps
+    nombre: CHIRPS (precipitación)
+    descripcion: Lluvia diaria y mensual de 5 km desde 1981, mundial, en GeoTIFF y NetCDF
+    temas: [precipitacion, lluvia, clima, sequias, series de tiempo]
+    region: [mundo, peru]
+    tipo: portal
+    url: https://data.chc.ucsb.edu/products/CHIRPS-2.0/
+    licencia: Dominio público (citar Funk et al., 2015)
+
+  - id: nasa-earthdata
+    nombre: NASA Earthdata
+    descripcion: ASTER GDEM, GPM IMERG (lluvia), MODIS, SMAP y otros; requiere una cuenta gratuita
+    temas: [aster, dem, precipitacion, gpm, modis, imagenes satelitales]
+    region: [mundo, peru]
+    tipo: portal
+    url: https://search.earthdata.nasa.gov/
+    cuenta: gratuita (variable EARTHDATA_TOKEN)
+    licencia: Datos abiertos de la NASA
+
+  - id: usgs-earthexplorer
+    nombre: USGS EarthExplorer
+    descripcion: Landsat histórico desde 1972, SRTM, ASTER y fotos aéreas; requiere cuenta gratuita
+    temas: [landsat, srtm, aster, imagenes historicas, dem]
+    region: [mundo, peru]
+    tipo: portal
+    url: https://earthexplorer.usgs.gov/
+    cuenta: gratuita
+    licencia: Dominio público (USGS)
+
+  - id: copernicus-dataspace
+    nombre: Copernicus Data Space Ecosystem
+    descripcion: Sentinel-1, 2, 3 y 5P completos (escenas enteras y procesamiento en la nube); requiere cuenta gratuita
+    temas: [sentinel, radar, sentinel-1, sentinel-5p, calidad del aire, imagenes satelitales]
+    region: [mundo, peru]
+    tipo: portal
+    url: https://dataspace.copernicus.eu/
+    cuenta: gratuita
+    licencia: Copernicus data (uso libre con atribución)
+
+  - id: opentopography
+    nombre: OpenTopography
+    descripcion: DEM globales (SRTM, ALOS, Copernicus, NASADEM) y nubes de puntos LiDAR; API con clave gratuita
+    temas: [dem, lidar, nubes de puntos, topografia]
+    region: [mundo, peru]
+    tipo: portal
+    url: https://portal.opentopography.org/
+    cuenta: gratuita (variable OPENTOPOGRAPHY_KEY)
+    licencia: Según cada conjunto
+
+  - id: natural-earth
+    nombre: Natural Earth
+    descripcion: Capas mundiales de referencia (países, costas, ríos principales, ciudades) para mapas de ubicación
+    temas: [mapa de ubicacion, paises, limites, costas, mundo]
+    region: [mundo]
+    tipo: portal
+    url: https://www.naturalearthdata.com/downloads/
+    licencia: Dominio público

@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+.pytest_cache/
+# el perfil de estilo de cada empresa es privado y nunca va al repositorio
+perfil/
+perfil_*/
+*.local.*
+.env

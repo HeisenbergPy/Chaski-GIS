@@ -1,0 +1,1032 @@
+# Chaski GIS by AndeanX. Copyright (C) 2026 Team AndeanX. GPLv2+.
+"""Órdenes que el MCP puede pedirle a QGIS. Compatible con QGIS 3.28+ y QGIS 4 (Qt6).
+
+Reglas: nunca sobrescribir archivos (se usa un nombre libre), cambios de campos en copia por defecto, el código libre
+solo si el usuario lo activó en el menú del complemento."""
+import contextlib
+import io
+import os
+import unicodedata
+
+from qgis.core import (
+    Qgis, QgsApplication, QgsCategorizedSymbolRenderer, QgsColorRampShader, QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform, QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsFeatureRequest, QgsField,
+    QgsGraduatedSymbolRenderer, QgsHillshadeRenderer, QgsLayoutExporter, QgsLayoutItemLabel, QgsLayoutItemLegend,
+    QgsLayoutItemMap, QgsLayoutItemPicture, QgsLayoutItemScaleBar, QgsLayoutPoint, QgsLayoutSize, QgsMapLayer,
+    QgsPalLayerSettings, QgsPrintLayout, QgsProcessingContext, QgsProcessingFeedback, QgsProject, QgsRasterLayer,
+    QgsRasterShader, QgsReadWriteContext, QgsRectangle, QgsRendererCategory, QgsRendererRange, QgsSingleBandPseudoColorRenderer,
+    QgsStyle, QgsSymbol, QgsTextBufferSettings, QgsTextFormat, QgsVectorFileWriter, QgsVectorLayer, QgsVectorLayerSimpleLabeling,
+    QgsWkbTypes,
+)
+from qgis.PyQt.QtCore import QSettings, QSize
+from qgis.PyQt.QtGui import QColor, QFont
+from qgis.PyQt.QtXml import QDomDocument
+
+VERSION = "0.1.0"
+TIPOS_CAPA = {"source", "vector", "raster", "layer", "multilayer", "mesh", "pointcloud", "vectortile"}
+EXT_RASTER = {".tif", ".tiff", ".img", ".vrt", ".asc", ".jp2", ".nc", ".hdf", ".dem", ".bil", ".hgt", ".grd", ".sid", ".ecw"}
+DRIVERS = {".shp": "ESRI Shapefile", ".gpkg": "GPKG", ".geojson": "GeoJSON", ".json": "GeoJSON", ".kml": "KML",
+           ".csv": "CSV", ".xlsx": "XLSX", ".dxf": "DXF", ".fgb": "FlatGeobuf", ".gml": "GML"}
+
+iface = None  # lo asigna el complemento
+
+
+# ------------------------------------------------------------------------------------------------ utilidades
+def _proy():
+    return QgsProject.instance()
+
+
+def _sin_tildes(s):
+    return unicodedata.normalize("NFKD", str(s)).encode("ascii", "ignore").decode().lower()
+
+
+def _libre(ruta, sobrescribir=False):
+    ruta = os.path.abspath(os.path.expanduser(ruta))
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    if sobrescribir:
+        return ruta
+    base, ext = os.path.splitext(ruta)
+
+    def ocupado(r):
+        b, e = os.path.splitext(r)
+        return any(os.path.exists(b + x) for x in ((".shp", ".dbf", ".shx") if e.lower() == ".shp" else (e,)))
+
+    r, i = ruta, 1
+    while ocupado(r):
+        r = f"{base}_{i}{ext}"
+        i += 1
+    return r
+
+
+def _val(v):
+    if v is None:
+        return None
+    with contextlib.suppress(Exception):
+        from qgis.PyQt.QtCore import QVariant
+        if isinstance(v, QVariant):
+            return None if v.isNull() else _val(v.value())
+    if isinstance(v, (bool, int, float, str)):
+        return v
+    if hasattr(v, "isNull") and hasattr(v, "toString"):
+        return None if v.isNull() else v.toString()
+    return str(v)
+
+
+def _capa(ref, tipo=None):
+    p = _proy()
+    if isinstance(ref, QgsMapLayer):
+        return ref
+    l = p.mapLayer(str(ref))
+    if not l:
+        ls = p.mapLayersByName(str(ref)) or [x for x in p.mapLayers().values() if x.name().lower() == str(ref).lower()]
+        if len(ls) > 1:
+            if len({x.source() for x in ls}) == 1:
+                ls = [ls[-1]]  # la misma capa cargada dos veces: se usa la última
+            else:
+                raise ValueError(f"Hay {len(ls)} capas distintas llamadas '{ref}': usa su id ({[x.id() for x in ls]})")
+        l = ls[0] if ls else None
+    if not l:
+        raise ValueError(f"No encuentro la capa '{ref}'. Capas: {[x.name() for x in p.mapLayers().values()][:50]}")
+    if tipo == "vector" and not isinstance(l, QgsVectorLayer):
+        raise ValueError(f"'{l.name()}' no es una capa vectorial")
+    if tipo == "raster" and not isinstance(l, QgsRasterLayer):
+        raise ValueError(f"'{l.name()}' no es un raster")
+    return l
+
+
+def _capa_o_none(ref):
+    try:
+        return _capa(ref)
+    except ValueError:
+        return None
+
+
+def _agregar(capa, grupo=None, nombre=None):
+    if nombre:
+        capa.setName(nombre)
+    p = _proy()
+    if grupo:
+        raiz = p.layerTreeRoot()
+        g = raiz.findGroup(grupo) or raiz.insertGroup(0, grupo)
+        p.addMapLayer(capa, False)
+        g.insertLayer(0, capa)
+    else:
+        p.addMapLayer(capa)
+    return capa
+
+
+def _resumen(l):
+    d = {"id": l.id(), "nombre": l.name(), "crs": l.crs().authid(), "fuente": l.source()[:400], "proveedor": l.providerType()}
+    if isinstance(l, QgsVectorLayer):
+        d.update(tipo="vector", geometria=QgsWkbTypes.displayString(l.wkbType()), elementos=l.featureCount(),
+                 campos=[f.name() for f in l.fields()][:80])
+    elif isinstance(l, QgsRasterLayer):
+        d.update(tipo="raster", bandas=l.bandCount(), ancho=l.width(), alto=l.height())
+    else:
+        d["tipo"] = str(l.type())
+    nodo = _proy().layerTreeRoot().findLayer(l.id())
+    if nodo:
+        d["visible"] = nodo.isVisible()
+    return d
+
+
+def _tipo_campo(tipo):
+    try:
+        from qgis.PyQt.QtCore import QMetaType
+        t = {"texto": QMetaType.Type.QString, "entero": QMetaType.Type.Int, "entero64": QMetaType.Type.LongLong,
+             "decimal": QMetaType.Type.Double, "fecha": QMetaType.Type.QDate, "booleano": QMetaType.Type.Bool}[tipo]
+        QgsField("x", t)
+        return t
+    except (TypeError, AttributeError, ImportError):
+        from qgis.PyQt.QtCore import QVariant
+        return {"texto": QVariant.String, "entero": QVariant.Int, "entero64": QVariant.LongLong, "decimal": QVariant.Double,
+                "fecha": QVariant.Date, "booleano": QVariant.Bool}[tipo]
+
+
+def _rampa(nombre=None, invertir=False):
+    estilo = QgsStyle.defaultStyle()
+    r = estilo.colorRamp(nombre or "Spectral")
+    if r is None:
+        disponibles = estilo.colorRampNames()
+        cand = [n for n in disponibles if _sin_tildes(nombre or "") in _sin_tildes(n)]
+        if not cand:
+            raise ValueError(f"No existe la rampa '{nombre}'. Algunas: {disponibles[:40]}")
+        r = estilo.colorRamp(cand[0])
+    if invertir:
+        r.invert()
+    return r
+
+
+def _enum(*rutas):
+    """Primera constante que exista (QGIS 4 movió muchas a Qgis.*)."""
+    for r in rutas:
+        obj = None
+        try:
+            partes = r.split(".")
+            import qgis.core as qc
+            obj = getattr(qc, partes[0])
+            for p in partes[1:]:
+                obj = getattr(obj, p)
+            return obj
+        except AttributeError:
+            continue
+    raise AttributeError(rutas)
+
+
+# ------------------------------------------------------------------------------------------------ proyecto
+def ping():
+    return {"chaski_gis": VERSION, "qgis": Qgis.version() if hasattr(Qgis, "version") else Qgis.QGIS_VERSION,
+            "proyecto": _proy().fileName() or "(sin guardar)", "codigo_libre": _python_permitido()}
+
+
+def proyecto():
+    p = _proy()
+    r = {"archivo": p.fileName() or "(sin guardar)", "titulo": p.title(), "crs": p.crs().authid(),
+         "capas": [_resumen(l) for l in p.mapLayers().values()], "layouts": [l.name() for l in p.layoutManager().layouts()],
+         "cambios_sin_guardar": p.isDirty()}
+    if iface:
+        e = iface.mapCanvas().extent()
+        r["vista"] = [e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()]
+    return r
+
+
+def capas():
+    raiz = _proy().layerTreeRoot()
+    return [_resumen(n.layer()) for n in raiz.findLayers() if n.layer()]
+
+
+def cargar_capa(ruta, nombre=None, capa=None, hoja=None, x=None, y=None, crs=None, grupo=None):
+    ruta = os.path.expanduser(ruta)
+    if not os.path.exists(ruta):
+        raise FileNotFoundError(ruta)
+    ext = os.path.splitext(ruta)[1].lower()
+    base = nombre or os.path.splitext(os.path.basename(ruta))[0]
+    cargadas = []
+    if ext in EXT_RASTER:
+        l = QgsRasterLayer(ruta, base)
+        cargadas.append(l)
+    elif ext in {".csv", ".txt", ".tsv"}:
+        uri = "file:///" + ruta.replace("\\", "/") + "?type=csv&detectTypes=yes&geomType=none"
+        if x and y:
+            uri = "file:///" + ruta.replace("\\", "/") + f"?type=csv&detectTypes=yes&xField={x}&yField={y}&crs={crs or 'EPSG:4326'}"
+        cargadas.append(QgsVectorLayer(uri, base, "delimitedtext"))
+    elif ext in {".xlsx", ".xls", ".ods"}:
+        cargadas.append(QgsVectorLayer(f"{ruta}|layername={hoja}" if hoja else ruta, base, "ogr"))
+    elif (ext in {".gpkg", ".gdb", ".sqlite"} or os.path.isdir(ruta)) and not capa:
+        from qgis.core import QgsProviderRegistry
+        subs = [s.name() for s in QgsProviderRegistry.instance().querySublayers(ruta)]
+        if len(subs) > 40:
+            raise ValueError(f"Tiene {len(subs)} capas; indica 'capa'. Algunas: {subs[:40]}")
+        for s in subs:
+            cargadas.append(QgsVectorLayer(f"{ruta}|layername={s}", s, "ogr"))
+    else:
+        cargadas.append(QgsVectorLayer(f"{ruta}|layername={capa}" if capa else ruta, capa or base, "ogr"))
+    res, malas = [], []
+    for l in cargadas:
+        if not l.isValid():
+            malas.append(l.name())
+            continue
+        if crs and not l.crs().isValid():
+            l.setCrs(QgsCoordinateReferenceSystem(crs))
+        _agregar(l, grupo)
+        res.append(_resumen(l))
+    if not res:
+        raise RuntimeError(f"QGIS no pudo abrir {ruta} ({malas})")
+    return {"cargadas": res, "no_validas": malas}
+
+
+def cargar_servicio(tipo, url, capa=None, nombre=None, crs=None, grupo=None):
+    from urllib.parse import quote
+    n = nombre or capa or tipo
+    if tipo == "wms":
+        l = QgsRasterLayer(f"contextualWMSLegend=0&crs={crs or 'EPSG:4326'}&dpiMode=7&format=image/png&layers={capa}&styles=&url={url}", n, "wms")
+    elif tipo == "xyz":
+        l = QgsRasterLayer(f"type=xyz&url={quote(url, safe=':/{}')}&zmax=19&zmin=0", n, "wms")
+    elif tipo == "wfs":
+        l = QgsVectorLayer(f"pagingEnabled='true' restrictToRequestBBOX='1' typename='{capa}' url='{url}' version='auto'"
+                           + (f" srsname='{crs}'" if crs else ""), n, "WFS")
+    elif tipo == "arcgis_feature":
+        l = QgsVectorLayer(f"url='{url.rstrip('/')}'", n, "arcgisfeatureserver")
+    elif tipo == "arcgis_map":
+        l = QgsRasterLayer(f"format='PNG32' layer='{capa if capa is not None else ''}' url='{url.rstrip('/')}'" + (f" crs='{crs}'" if crs else ""),
+                           n, "arcgismapserver")
+    else:
+        raise ValueError("tipo: wms, wfs, xyz, arcgis_feature o arcgis_map")
+    if not l.isValid():
+        raise RuntimeError(f"No se pudo conectar al servicio ({l.error().summary() if hasattr(l, 'error') else ''})")
+    _agregar(l, grupo)
+    return _resumen(l)
+
+
+def info_capa(capa):
+    l = _capa(capa)
+    d = _resumen(l)
+    e = l.extent()
+    d["extension"] = [e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()]
+    if isinstance(l, QgsVectorLayer):
+        d["campos"] = [{"nombre": f.name(), "tipo": f.typeName(), "largo": f.length()} for f in l.fields()]
+        d["seleccionados"] = l.selectedFeatureCount()
+        d["simbologia"] = l.renderer().type() if l.renderer() else None
+    else:
+        prov = l.dataProvider()
+        d["bandas_detalle"] = []
+        for b in range(1, min(l.bandCount(), 12) + 1):
+            s = prov.bandStatistics(b)
+            d["bandas_detalle"].append({"banda": b, "nombre": l.bandName(b), "min": s.minimumValue, "max": s.maximumValue,
+                                        "media": s.mean, "desv": s.stdDev, "nodata": prov.sourceNoDataValue(b) if prov.sourceHasNoDataValue(b) else None})
+        d["resolucion"] = [l.rasterUnitsPerPixelX(), l.rasterUnitsPerPixelY()]
+    return d
+
+
+def atributos(capa, limite=50, filtro=None, campos=None, solo_seleccion=False):
+    l = _capa(capa, "vector")
+    req = QgsFeatureRequest()
+    if filtro:
+        req.setFilterExpression(filtro)
+    req.setLimit(int(limite))
+    feats = l.getSelectedFeatures(req) if solo_seleccion else l.getFeatures(req)
+    nombres = campos or [f.name() for f in l.fields()]
+    filas = [{"_id": f.id(), **{n: _val(f[n]) for n in nombres}} for f in feats]
+    total = l.featureCount()
+    return {"filas": filas, "mostradas": len(filas), "total_capa": total}
+
+
+def valores(capa, campo, limite=200):
+    l = _capa(capa, "vector")
+    i = l.fields().indexOf(campo)
+    if i < 0:
+        raise ValueError(f"No existe el campo '{campo}'")
+    if l.fields()[i].isNumeric():
+        xs = [f[campo] for f in l.getFeatures()]
+        nums = [float(v) for v in xs if _val(v) is not None]
+        if nums:
+            import statistics
+            return {"numerico": True, "n": len(nums), "vacios": len(xs) - len(nums), "min": min(nums), "max": max(nums),
+                    "media": statistics.fmean(nums), "mediana": statistics.median(nums), "suma": sum(nums),
+                    "desv": statistics.pstdev(nums), "unicos": len(set(nums))}
+    conteo = {}
+    for f in l.getFeatures():
+        v = _val(f[campo])
+        conteo[v] = conteo.get(v, 0) + 1
+    orden = sorted(conteo.items(), key=lambda kv: -kv[1])
+    return {"numerico": False, "unicos": len(conteo), "valores": [{"valor": v, "n": n} for v, n in orden[: int(limite)]]}
+
+
+def seleccionar(capa, expresion):
+    l = _capa(capa, "vector")
+    l.selectByExpression(expresion)
+    return {"seleccionados": l.selectedFeatureCount()}
+
+
+def _guardar_vector(l, ruta, crs=None, solo_seleccion=False):
+    ruta = _libre(ruta)
+    ext = os.path.splitext(ruta)[1].lower()
+    if ext not in DRIVERS:
+        raise ValueError(f"Formatos: {sorted(DRIVERS)}")
+    op = QgsVectorFileWriter.SaveVectorOptions()
+    op.driverName = DRIVERS[ext]
+    op.fileEncoding = "UTF-8"
+    op.onlySelectedFeatures = bool(solo_seleccion)
+    if crs:
+        op.ct = QgsCoordinateTransform(l.crs(), QgsCoordinateReferenceSystem(crs), _proy())
+    r = QgsVectorFileWriter.writeAsVectorFormatV3(l, ruta, _proy().transformContext(), op)
+    if r[0] != QgsVectorFileWriter.NoError:
+        raise RuntimeError(f"No se pudo guardar: {r[1]}")
+    return ruta
+
+
+def guardar_capa(capa, ruta, crs=None, solo_seleccion=False, cargar=True):
+    l = _capa(capa)
+    if isinstance(l, QgsVectorLayer):
+        destino = _guardar_vector(l, ruta, crs, solo_seleccion)
+        nueva = QgsVectorLayer(destino, os.path.splitext(os.path.basename(destino))[0], "ogr")
+    else:
+        import processing
+        destino = _libre(ruta)
+        if crs:
+            processing.run("gdal:warpreproject", {"INPUT": l, "TARGET_CRS": crs, "RESAMPLING": 1, "OUTPUT": destino})
+        else:
+            processing.run("gdal:translate", {"INPUT": l, "OUTPUT": destino})
+        nueva = QgsRasterLayer(destino, os.path.splitext(os.path.basename(destino))[0])
+    if cargar and nueva.isValid():
+        _agregar(nueva)
+    return {"guardado": destino}
+
+
+def actualizar_campo(capa, campo, expresion, filtro=None, tipo="decimal", en_copia=True, ruta_copia=None):
+    l = _capa(capa, "vector")
+    if en_copia and l.providerType() != "memory":
+        fuente = l.source().split("|")[0]
+        ext = os.path.splitext(fuente)[1].lower()
+        ext = ext if ext in (".shp", ".gpkg", ".geojson") else ".gpkg"
+        destino = _guardar_vector(l, ruta_copia or os.path.join(os.path.dirname(fuente), f"{l.name()}_act{ext}"))
+        l = _agregar(QgsVectorLayer(destino, f"{l.name()} (actualizada)", "ogr"))
+    expr = QgsExpression(expresion)
+    if expr.hasParserError():
+        raise ValueError(f"Expresión con error: {expr.parserErrorString()}")
+    i = l.fields().indexOf(campo)
+    if i < 0:
+        if not l.dataProvider().addAttributes([QgsField(campo, _tipo_campo(tipo))]):
+            raise RuntimeError("No se pudo crear el campo")
+        l.updateFields()
+        i = l.fields().indexOf(campo)
+    ctx = QgsExpressionContext(QgsExpressionContextUtils.globalProjectLayerScopes(l))
+    expr.prepare(ctx)
+    req = QgsFeatureRequest()
+    if filtro:
+        req.setFilterExpression(filtro)
+    n, errores = 0, []
+    l.startEditing()
+    for f in l.getFeatures(req):
+        ctx.setFeature(f)
+        v = expr.evaluate(ctx)
+        if expr.hasEvalError():
+            errores.append(expr.evalErrorString())
+            continue
+        l.changeAttributeValue(f.id(), i, v)
+        n += 1
+    if not l.commitChanges():
+        err = l.commitErrors()
+        l.rollBack()
+        raise RuntimeError(f"No se guardaron los cambios: {err}")
+    return {"capa": l.name(), "fuente": l.source(), "actualizados": n, "errores": errores[:10]}
+
+
+# ---------------------------------------------------------------------------------------------- processing
+def _registro():
+    return QgsApplication.processingRegistry()
+
+
+def buscar_algoritmos(texto, limite=40):
+    palabras = _sin_tildes(texto).split()
+    res = []
+    for a in _registro().algorithms():
+        t = _sin_tildes(f"{a.id()} {a.displayName()} {a.group()} {' '.join(a.tags())}")
+        if all(p in t for p in palabras):
+            res.append({"id": a.id(), "nombre": a.displayName(), "grupo": a.group(), "proveedor": a.provider().name() if a.provider() else ""})
+    res.sort(key=lambda d: (not d["id"].startswith("native:"), d["id"]))
+    return res[: int(limite)]
+
+
+def _opcional(d):
+    try:
+        return bool(d.flags() & Qgis.ProcessingParameterFlag.Optional)
+    except (AttributeError, TypeError):
+        from qgis.core import QgsProcessingParameterDefinition
+        return bool(d.flags() & QgsProcessingParameterDefinition.FlagOptional)
+
+
+def ayuda_algoritmo(algoritmo):
+    a = _registro().algorithmById(algoritmo)
+    if not a:
+        raise ValueError(f"No existe '{algoritmo}'. Usa qgis_buscar_algoritmos")
+    ps = []
+    for d in a.parameterDefinitions():
+        p = {"nombre": d.name(), "descripcion": d.description(), "tipo": d.type(), "opcional": _opcional(d),
+             "por_defecto": _val(d.defaultValue())}
+        if hasattr(d, "options") and callable(d.options):
+            with contextlib.suppress(Exception):
+                p["opciones"] = {i: o for i, o in enumerate(d.options())}
+        ps.append(p)
+    return {"id": a.id(), "nombre": a.displayName(), "parametros": ps,
+            "salidas": [{"nombre": o.name(), "tipo": o.type(), "descripcion": o.description()} for o in a.outputDefinitions()],
+            "ayuda": (a.shortHelpString() or "")[:3000]}
+
+
+def ejecutar_algoritmo(algoritmo, parametros=None, cargar=True, nombre=None):
+    import processing
+    a = _registro().algorithmById(algoritmo)
+    if not a:
+        raise ValueError(f"No existe '{algoritmo}'. Usa qgis_buscar_algoritmos")
+    p = dict(parametros or {})
+    avisos = []
+    for d in a.parameterDefinitions():
+        n = d.name()
+        if n in p and d.type() in TIPOS_CAPA:
+            v = p[n]
+            if isinstance(v, list):
+                p[n] = [_capa_o_none(x) or x for x in v]
+            elif isinstance(v, str):
+                p[n] = _capa_o_none(v) or v
+    for d in a.destinationParameterDefinitions():
+        n = d.name()
+        v = p.get(n)
+        if v is None and not _opcional(d):
+            p[n] = "TEMPORARY_OUTPUT"
+        elif isinstance(v, str) and v not in ("TEMPORARY_OUTPUT", "memory:") and os.path.splitext(v)[1]:
+            libre = _libre(v)
+            if libre != os.path.abspath(v):
+                avisos.append(f"{v} ya existía; se guardó como {libre}")
+            p[n] = libre
+    fb = QgsProcessingFeedback()
+    ctx = QgsProcessingContext()
+    ctx.setProject(_proy())
+    try:
+        res = processing.run(a, p, context=ctx, feedback=fb)
+    except Exception as e:
+        raise RuntimeError(f"{e}\n{fb.textLog()[-2500:] if hasattr(fb, 'textLog') else ''}") from None
+    cargadas = []
+    if cargar:
+        for o in a.outputDefinitions():
+            v = res.get(o.name())
+            if o.type() not in ("outputVector", "outputRaster", "outputLayer", "outputMultilayer"):
+                continue
+            if isinstance(v, QgsMapLayer):  # salida temporal: QGIS devuelve la capa misma
+                l = ctx.takeResultLayer(v.id()) or v
+                if l is not None and l.isValid():
+                    _agregar(l, nombre=nombre if nombre and not cargadas else o.description())
+                    cargadas.append(_resumen(l))
+                continue
+            if not isinstance(v, str):
+                continue
+            l = ctx.takeResultLayer(v)
+            if l is None and os.path.exists(v.split("|")[0]):
+                l = QgsRasterLayer(v, o.description()) if o.type() == "outputRaster" else QgsVectorLayer(v, o.description(), "ogr")
+                if not l.isValid():
+                    l = QgsRasterLayer(v, o.description())
+            if l is not None and l.isValid():
+                _agregar(l, nombre=nombre if nombre and not cargadas else (o.description() if l.name() in ("", "output", v) else None))
+                cargadas.append(_resumen(l))
+    def _res(v):
+        if isinstance(v, QgsMapLayer):
+            return f"capa: {v.name()}"
+        return _val(v) if not isinstance(v, (list, dict)) else str(v)
+    return {"resultados": {k: _res(v) for k, v in res.items()}, "cargadas": cargadas,
+            "avisos": avisos, "registro": (fb.textLog() if hasattr(fb, "textLog") else "")[-1500:]}
+
+
+# ---------------------------------------------------------------------------------------------- simbología
+def _simbolo(l, color=None, color_borde=None, grosor=None):
+    s = QgsSymbol.defaultSymbol(l.geometryType())
+    if color:
+        s.setColor(QColor(color))
+    capa_s = s.symbolLayer(0)
+    if color_borde and hasattr(capa_s, "setStrokeColor"):
+        capa_s.setStrokeColor(QColor(color_borde))
+    if grosor is not None:
+        if hasattr(capa_s, "setStrokeWidth"):
+            capa_s.setStrokeWidth(float(grosor))
+        if hasattr(s, "setWidth") and "Line" in type(s).__name__:
+            s.setWidth(float(grosor))
+        if hasattr(s, "setSize") and "Marker" in type(s).__name__:
+            s.setSize(float(grosor))
+    return s
+
+
+def _numero(v, rango):
+    """Etiqueta legible para leyendas: decimales según el rango de los datos (2345.678 -> 2346; 0.12345 -> 0.12; 5.0 -> 5)."""
+    import math
+    d = 0 if not rango or rango <= 0 else max(0, min(4, 2 - int(math.floor(math.log10(abs(rango))))))
+    t = f"{v:,.{d}f}".replace(",", " ")
+    return t.rstrip("0").rstrip(".") if "." in t else t
+
+
+def _formato_rampa(fcn, rango):
+    """La barra de color continua de la leyenda usa los mismos decimales que las etiquetas (no 3,690.771973)."""
+    import math
+    try:
+        from qgis.core import QgsBasicNumericFormat, QgsColorRampLegendNodeSettings
+        d = 0 if not rango or rango <= 0 else max(0, min(4, 2 - int(math.floor(math.log10(abs(rango))))))
+        fmt = QgsBasicNumericFormat()
+        fmt.setNumberDecimalPlaces(d)
+        fmt.setShowTrailingZeros(False)
+        fmt.setShowThousandsSeparator(False)
+        ajustes = QgsColorRampLegendNodeSettings(fcn.legendSettings()) if fcn.legendSettings() else QgsColorRampLegendNodeSettings()
+        ajustes.setNumericFormat(fmt)
+        fcn.setLegendSettings(ajustes)
+    except (ImportError, AttributeError, TypeError):
+        pass  # QGIS anterior a 3.18: se queda el formato por defecto
+
+
+def estilo(capa, tipo="simple", campo=None, color=None, color_borde=None, grosor=None, opacidad=None, rampa=None, clases=5,
+           metodo="jenks", cortes=None, colores=None, invertir=False, archivo_estilo=None):
+    l = _capa(capa)
+    if tipo == "archivo":
+        if archivo_estilo.lower().endswith(".sld"):
+            ok, msg = l.loadSldStyle(archivo_estilo)
+        else:
+            msg, ok = l.loadNamedStyle(archivo_estilo)
+        if not ok:
+            raise RuntimeError(f"No se pudo aplicar el estilo: {msg}")
+    elif isinstance(l, QgsVectorLayer):
+        if tipo == "simple":
+            from qgis.core import QgsSingleSymbolRenderer
+            l.setRenderer(QgsSingleSymbolRenderer(_simbolo(l, color, color_borde, grosor)))
+        elif tipo == "categorizado":
+            i = l.fields().indexOf(campo)
+            if i < 0:
+                raise ValueError(f"No existe el campo '{campo}'")
+            vals = sorted(l.uniqueValues(i), key=lambda v: str(_val(v)))
+            if len(vals) > 400:
+                raise ValueError(f"'{campo}' tiene {len(vals)} valores distintos; usa graduado o agrupa antes")
+            r = _rampa(rampa, invertir)
+            cats = []
+            for k, v in enumerate(vals):
+                c = (colores or {}).get(str(_val(v))) or r.color(k / max(1, len(vals) - 1)).name()
+                cats.append(QgsRendererCategory(v, _simbolo(l, c, color_borde, grosor), str(_val(v))))
+            l.setRenderer(QgsCategorizedSymbolRenderer(campo, cats))
+        elif tipo == "graduado":
+            r = QgsGraduatedSymbolRenderer(campo)
+            r.setSourceSymbol(_simbolo(l, None, color_borde, grosor))
+            rampa_obj = _rampa(rampa or "Viridis", invertir)
+            if cortes:
+                c = sorted(float(x) for x in cortes)
+                for k in range(len(c) - 1):
+                    s = _simbolo(l, rampa_obj.color(k / max(1, len(c) - 2)).name(), color_borde, grosor)
+                    r.addClassRange(QgsRendererRange(c[k], c[k + 1], s, f"{_numero(c[k], c[-1] - c[0])} - {_numero(c[k + 1], c[-1] - c[0])}"))
+            else:
+                from qgis.core import (QgsClassificationEqualInterval, QgsClassificationJenks, QgsClassificationPrettyBreaks,
+                                       QgsClassificationQuantile, QgsClassificationStandardDeviation)
+                m = {"jenks": QgsClassificationJenks, "cuantiles": QgsClassificationQuantile, "intervalo": QgsClassificationEqualInterval,
+                     "redondos": QgsClassificationPrettyBreaks, "desviacion": QgsClassificationStandardDeviation}[metodo]
+                r.setClassificationMethod(m())
+                r.updateClasses(l, int(clases))
+                r.updateColorRamp(rampa_obj)
+            l.setRenderer(r)
+        else:
+            raise ValueError("Para vectores: simple, categorizado, graduado o archivo")
+    else:
+        prov = l.dataProvider()
+        if tipo == "sombreado":
+            l.setRenderer(QgsHillshadeRenderer(prov, 1, 315.0, 45.0))
+        elif tipo in ("raster_color", "simple"):
+            s = prov.bandStatistics(1)
+            mn, mx = s.minimumValue, s.maximumValue
+            rmp = _rampa(rampa or "Spectral", invertir)
+            fcn = QgsColorRampShader(mn, mx)
+            if cortes:
+                c = sorted(float(x) for x in cortes)
+                fcn.setColorRampType(_enum("Qgis.ShaderInterpolationMethod.Discrete", "QgsColorRampShader.Discrete"))
+                items = [QgsColorRampShader.ColorRampItem(c[k + 1], rmp.color(k / max(1, len(c) - 2)),
+                                                          f"{_numero(c[k], c[-1] - c[0])} - {_numero(c[k + 1], c[-1] - c[0])}")
+                         for k in range(len(c) - 1)]
+            else:
+                fcn.setColorRampType(_enum("Qgis.ShaderInterpolationMethod.Linear", "QgsColorRampShader.Interpolated"))
+                n = max(2, int(clases) if clases else 5)
+                items = [QgsColorRampShader.ColorRampItem(mn + (mx - mn) * k / (n - 1), rmp.color(k / (n - 1)),
+                                                          _numero(mn + (mx - mn) * k / (n - 1), mx - mn)) for k in range(n)]
+            fcn.setColorRampItemList(items)
+            _formato_rampa(fcn, mx - mn)
+            sh = QgsRasterShader()
+            sh.setRasterShaderFunction(fcn)
+            l.setRenderer(QgsSingleBandPseudoColorRenderer(prov, 1, sh))
+        else:
+            raise ValueError("Para raster: raster_color, sombreado o archivo")
+    if opacidad is not None:
+        l.setOpacity(float(opacidad))
+    l.triggerRepaint()
+    if iface:
+        iface.layerTreeView().refreshLayerSymbology(l.id())
+    return {"capa": l.name(), "simbologia": tipo}
+
+
+def etiquetas(capa, campo, tamano=9, color="#222222", halo=True, activar=True):
+    l = _capa(capa, "vector")
+    if not activar:
+        l.setLabelsEnabled(False)
+        l.triggerRepaint()
+        return {"etiquetas": False}
+    s = QgsPalLayerSettings()
+    s.fieldName = campo
+    s.isExpression = l.fields().indexOf(campo) < 0
+    f = QgsTextFormat()
+    f.setFont(QFont("Arial"))
+    f.setSize(float(tamano))
+    f.setColor(QColor(color))
+    if halo:
+        b = QgsTextBufferSettings()
+        b.setEnabled(True)
+        b.setSize(0.8)
+        b.setColor(QColor("white"))
+        f.setBuffer(b)
+    s.setFormat(f)
+    l.setLabeling(QgsVectorLayerSimpleLabeling(s))
+    l.setLabelsEnabled(True)
+    l.triggerRepaint()
+    return {"etiquetas": True, "campo": campo}
+
+
+# ------------------------------------------------------------------------------------------------ vista
+def _lienzo():
+    if not iface:
+        raise RuntimeError("Esta orden necesita la ventana de QGIS")
+    return iface.mapCanvas()
+
+
+def zoom(capa=None, bbox=None, crs="EPSG:4326"):
+    c = _lienzo()
+    if capa:
+        l = _capa(capa)
+        ext = QgsCoordinateTransform(l.crs(), c.mapSettings().destinationCrs(), _proy()).transformBoundingBox(l.extent())
+    elif bbox:
+        ext = QgsCoordinateTransform(QgsCoordinateReferenceSystem(crs), c.mapSettings().destinationCrs(), _proy()).transformBoundingBox(QgsRectangle(*bbox))
+    else:
+        raise ValueError("Indica capa o bbox")
+    ext.scale(1.05)
+    c.setExtent(ext)
+    c.refresh()
+    return {"vista": [ext.xMinimum(), ext.yMinimum(), ext.xMaximum(), ext.yMaximum()]}
+
+
+def organizar(capa, visible=None, posicion=None, quitar=False, renombrar=None):
+    l = _capa(capa)
+    raiz = _proy().layerTreeRoot()
+    nodo = raiz.findLayer(l.id())
+    if quitar:
+        nombre = l.name()
+        _proy().removeMapLayer(l.id())
+        return {"quitada": nombre, "nota": "El archivo sigue en el disco"}
+    if renombrar:
+        l.setName(renombrar)
+    if visible is not None and nodo:
+        nodo.setItemVisibilityChecked(bool(visible))
+    if posicion is not None and nodo:
+        padre = nodo.parent()
+        clon = nodo.clone()
+        padre.insertChildNode(int(posicion), clon)
+        padre.removeChildNode(nodo)
+    return _resumen(l)
+
+
+def exportar_vista(ruta, ancho=1400):
+    c = _lienzo()
+    from qgis.core import QgsMapRendererParallelJob
+    ms = c.mapSettings()
+    w, h = ms.outputSize().width(), ms.outputSize().height()
+    ms.setOutputSize(QSize(int(ancho), int(ancho * h / max(1, w))))
+    job = QgsMapRendererParallelJob(ms)
+    job.start()
+    job.waitForFinished()
+    img = job.renderedImage()
+    ruta = _libre(ruta, sobrescribir=True)
+    img.save(ruta, "PNG")
+    return {"guardado": ruta}
+
+
+# ------------------------------------------------------------------------------------------------ layouts
+def _buscar_svg(nombre):
+    for base in QgsApplication.svgPaths():
+        r = os.path.join(base, nombre)
+        if os.path.exists(r):
+            return r
+    return None
+
+
+def _texto(layout, texto, x, y, tam, negrita=False, color="#1d1a22", ancho=None):
+    t = QgsLayoutItemLabel(layout)
+    t.setText(texto)
+    try:
+        f = QgsTextFormat()
+        fu = QFont("Arial")
+        fu.setBold(negrita)
+        f.setFont(fu)
+        f.setSize(tam)
+        f.setColor(QColor(color))
+        t.setTextFormat(f)
+    except AttributeError:
+        fu = QFont("Arial", int(tam))
+        fu.setBold(negrita)
+        t.setFont(fu)
+        t.setFontColor(QColor(color))
+    layout.addLayoutItem(t)
+    t.adjustSizeToText()
+    if ancho:
+        t.attemptResize(QgsLayoutSize(ancho, t.sizeWithUnits().height()))
+    t.attemptMove(QgsLayoutPoint(x, y))
+    return t
+
+
+def crear_layout(nombre, titulo, capa_extension=None, tamano="A4", orientacion="horizontal", subtitulo=None, autor=None,
+                 fuente=None, plantilla=None, leyenda=None, grilla=True, escala=None):
+    capa_ext = _capa(capa_extension) if capa_extension else None  # valida antes de crear nada
+    if plantilla and not os.path.exists(plantilla):
+        raise FileNotFoundError(plantilla)
+    gestor = _proy().layoutManager()
+    antes = {l.name() for l in gestor.layouts()}
+    try:
+        return _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala)
+    except Exception:
+        for l in list(gestor.layouts()):
+            if l.name() not in antes:
+                gestor.removeLayout(l)
+        raise
+
+
+def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala):
+    p = _proy()
+    gestor = p.layoutManager()
+    base, k = nombre, 1
+    while gestor.layoutByName(nombre):
+        nombre = f"{base} ({k})"
+        k += 1
+    lay = QgsPrintLayout(p)
+    if plantilla:
+        doc = QDomDocument()
+        with open(plantilla, encoding="utf-8") as fh:
+            doc.setContent(fh.read())
+        items, ok = lay.loadFromTemplate(doc, QgsReadWriteContext())
+        if not ok:
+            raise RuntimeError("No se pudo cargar la plantilla")
+    else:
+        lay.initializeDefaults()
+        from qgis.core import QgsLayoutItemPage
+        ori = QgsLayoutItemPage.Landscape if orientacion.startswith("h") else QgsLayoutItemPage.Portrait
+        lay.pageCollection().page(0).setPageSize(tamano, ori)
+    lay.setName(nombre)
+    gestor.addLayout(lay)
+    pag = lay.pageCollection().page(0).pageSize()
+    W, H = pag.width(), pag.height()
+    mapa = next((i for i in lay.items() if isinstance(i, QgsLayoutItemMap)), None)
+    if not plantilla or mapa is None:
+        m = 10
+        panel = 62 if W > H else 0
+        alto_pie = 14 if W > H else 46
+        g = 6 if grilla else 0  # espacio para las coordenadas a los costados del marco
+        mapa = QgsLayoutItemMap(lay)
+        mapa.attemptMove(QgsLayoutPoint(m + g, 26))
+        mapa.attemptResize(QgsLayoutSize(W - 2 * m - panel - (4 if panel else 0) - 2 * g, H - 26 - m - alto_pie - (4 if grilla else 0)))
+        mapa.setFrameEnabled(True)
+        lay.addLayoutItem(mapa)
+    # contenido del mapa
+    ext = None
+    if capa_ext is not None:
+        if not p.crs().isValid():
+            p.setCrs(capa_ext.crs())
+        ext = QgsCoordinateTransform(capa_ext.crs(), p.crs(), p).transformBoundingBox(capa_ext.extent())
+    elif iface:
+        ext = iface.mapCanvas().extent()
+    if ext is not None:
+        ext.scale(1.05)
+        mapa.zoomToExtent(ext)
+    if escala:
+        mapa.setScale(float(escala))
+    textos = {"titulo": titulo, "subtitulo": subtitulo, "autor": autor, "fuente": fuente}
+    if plantilla:
+        from qgis.core import QgsLayoutItemLabel as L
+        for it in lay.items():
+            if isinstance(it, L) and it.id() in textos and textos[it.id()]:
+                it.setText(textos[it.id()])
+        for it in lay.items():
+            if isinstance(it, QgsLayoutItemLegend):
+                it.setLinkedMap(mapa)
+            if isinstance(it, QgsLayoutItemScaleBar):
+                it.setLinkedMap(mapa)
+    else:
+        m = 10
+        _texto(lay, titulo, m, 7, 18, True, ancho=W - 2 * m)
+        if subtitulo:
+            _texto(lay, subtitulo, m, 17, 10, ancho=W - 2 * m, color="#5a5560")
+        x0, y0 = mapa.positionWithUnits().x(), mapa.positionWithUnits().y()
+        ancho_mapa, alto_mapa = mapa.sizeWithUnits().width(), mapa.sizeWithUnits().height()
+        # leyenda
+        ley = QgsLayoutItemLegend(lay)
+        ley.setTitle("Leyenda")
+        ley.setLinkedMap(mapa)
+        lay.addLayoutItem(ley)
+        if leyenda:
+            ley.setAutoUpdateModel(False)
+            raiz = ley.model().rootGroup()
+            for n in list(raiz.findLayers()):
+                if n.layer() and n.layer().name() not in leyenda:
+                    n.parent().removeChildNode(n)
+        else:
+            with contextlib.suppress(AttributeError):
+                ley.setLegendFilterByMapEnabled(True)
+        _limpiar_leyenda(ley)
+        g = 6 if grilla else 0
+        if W > H:
+            ley.attemptMove(QgsLayoutPoint(x0 + ancho_mapa + 4 + g, y0))
+            cabe = _ajustar_leyenda(ley, W - (x0 + ancho_mapa + 4 + g) - m, H - y0 - m - 16)
+        else:
+            ley.attemptMove(QgsLayoutPoint(m, y0 + alto_mapa + 4 + g))
+            cabe = _ajustar_leyenda(ley, W - 2 * m, H - (y0 + alto_mapa + 4 + g) - m - 8)
+        # escala
+        esc = QgsLayoutItemScaleBar(lay)
+        esc.setStyle("Single Box")
+        esc.setLinkedMap(mapa)
+        try:
+            km = _enum("Qgis.DistanceUnit.Kilometers", "QgsUnitTypes.DistanceKilometers")
+            esc.applyDefaultSize(km)  # sin la unidad, applyDefaultSize vuelve a metros
+            esc.setUnitLabel("km")
+        except Exception:  # noqa: BLE001
+            esc.applyDefaultSize()
+        lay.addLayoutItem(esc)
+        esc.attemptMove(QgsLayoutPoint(x0 + 4, y0 + alto_mapa - 14))
+        # norte
+        svg = _buscar_svg("arrows/NorthArrow_02.svg") or _buscar_svg("arrows/NorthArrow_11.svg")
+        if svg:
+            n = QgsLayoutItemPicture(lay)
+            n.setPicturePath(svg)
+            n.attemptResize(QgsLayoutSize(12, 18))
+            n.attemptMove(QgsLayoutPoint(x0 + ancho_mapa - 16, y0 + 4))
+            lay.addLayoutItem(n)
+        # grilla de coordenadas
+        if grilla:
+            with contextlib.suppress(Exception):
+                from qgis.core import QgsLayoutItemMapGrid
+                gr = QgsLayoutItemMapGrid("Coordenadas", mapa)
+                e = mapa.extent()
+                paso = _paso_bonito(max(e.width(), e.height()) / 5)
+                gr.setIntervalX(paso)
+                gr.setIntervalY(paso)
+                gr.setStyle(_enum("Qgis.MapGridStyle.FrameAndAnnotationsOnly", "QgsLayoutItemMapGrid.FrameAnnotationsOnly"))
+                gr.setAnnotationEnabled(True)
+                gr.setFrameStyle(_enum("Qgis.MapGridFrameStyle.Zebra", "QgsLayoutItemMapGrid.Zebra"))
+                gr.setAnnotationPrecision(0 if paso >= 1 and p.crs().isGeographic() is False else 2)
+                with contextlib.suppress(Exception):
+                    vertical = _enum("Qgis.MapGridAnnotationDirection.Vertical", "QgsLayoutItemMapGrid.Vertical")
+                    for lado in ("Left", "Right"):  # coordenadas giradas a los costados: ocupan menos y no chocan con la leyenda
+                        gr.setAnnotationDirection(vertical, _enum(f"Qgis.MapGridBorderSide.{lado}", f"QgsLayoutItemMapGrid.{lado}"))
+                mapa.grids().addGrid(gr)
+        # pie
+        pie = " | ".join(x for x in [f"Fuente: {fuente}" if fuente else None, f"Elaborado por: {autor}" if autor else None,
+                                     f"Sistema: {p.crs().authid()}", "Hecho con Chaski GIS by AndeanX"] if x)
+        _texto(lay, pie, m, H - m - 5, 7, color="#5a5560", ancho=W - 2 * m)
+    mapa.refresh()
+    if iface:
+        with contextlib.suppress(Exception):
+            iface.openLayoutDesigner(lay)
+    r = {"layout": nombre, "tamano": tamano, "orientacion": orientacion, "escala": round(mapa.scale())}
+    if not plantilla:
+        r["leyenda"] = {"cabe": cabe, "tamano_mm_y_letra": getattr(ley, "_chaski_tam", None)}
+    return r
+
+
+def _limpiar_leyenda(ley):
+    """Quita de la leyenda los rótulos técnicos de los rásteres ('Band 1 (Gray)', 'Banda 1') y deja solo los colores."""
+    from qgis.core import QgsLayerTreeLayer, QgsMapLayerLegendUtils, QgsRasterLayer
+    if not any(isinstance(n.layer(), QgsRasterLayer) for n in ley.model().rootGroup().findLayers()):
+        return
+    ley.setAutoUpdateModel(False)  # primero: al congelar la leyenda, QGIS copia el árbol y los nodos cambian
+    modelo = ley.model()
+    for nodo in modelo.rootGroup().findLayers():
+        if not isinstance(nodo, QgsLayerTreeLayer) or not isinstance(nodo.layer(), QgsRasterLayer):
+            continue
+        hijos = modelo.layerOriginalLegendNodes(nodo) if hasattr(modelo, "layerOriginalLegendNodes") else modelo.layerLegendNodes(nodo)
+        quedan = []
+        for i, h in enumerate(hijos):
+            t = str(h.data(0) or "")
+            if t.lower().startswith(("band ", "banda ")) or t.lower() in ("gray", "gris"):
+                continue
+            quedan.append(i)
+        if len(quedan) < len(hijos):
+            QgsMapLayerLegendUtils.setLegendNodeOrder(nodo, quedan)
+            modelo.refreshLayerLegend(nodo)
+
+
+def _ajustar_leyenda(ley, ancho_max, alto_max):
+    """Achica letra y símbolos (y usa columnas si hay espacio) hasta que la leyenda quepa en su panel."""
+    from qgis.core import QgsLegendStyle
+    estilos = [getattr(getattr(QgsLegendStyle, "Style", QgsLegendStyle), n) for n in ("SymbolLabel", "Subgroup", "Group", "Title")]
+    # QGIS no mide la leyenda hasta dibujarla una vez: se dibuja la página en memoria
+    with contextlib.suppress(Exception):
+        QgsLayoutExporter(ley.layout()).renderPageToImage(0, QSize(300, 220))
+    for tam, cols, alto_sim in ((9, 1, 4), (8, 1, 3.5), (7, 1, 3), (7, 2, 3), (6, 2, 2.5), (6, 3, 2.5), (5, 3, 2)):
+        for k, e in enumerate(estilos):
+            with contextlib.suppress(Exception):
+                st = ley.style(e)
+                f = st.textFormat()
+                f.setSize(tam + (0, 0.5, 1, 2)[k])
+                st.setTextFormat(f)
+                ley.setStyle(e, st)
+        ley.setSymbolHeight(alto_sim)
+        ley.setSymbolWidth(alto_sim * 1.6)
+        ley.setColumnCount(cols)
+        ley.setSplitLayer(cols > 1)
+        with contextlib.suppress(Exception):
+            ley.updateLegend()
+        ley.refresh()
+        ley.adjustBoxSize()
+        t = ley.sizeWithUnits()
+        ley._chaski_tam = (round(t.width(), 1), round(t.height(), 1), tam, cols)
+        if t.height() <= alto_max and t.width() <= ancho_max:
+            return True
+    return False
+
+
+def _paso_bonito(x):
+    import math
+    if x <= 0:
+        return 1
+    e = 10 ** math.floor(math.log10(x))
+    for k in (1, 2, 2.5, 5, 10):
+        if x <= k * e:
+            return k * e
+    return 10 * e
+
+
+def exportar_layout(nombre, ruta, dpi=300, sobrescribir=False):
+    lay = _proy().layoutManager().layoutByName(nombre)
+    if not lay:
+        raise ValueError(f"No existe el layout '{nombre}'. Hay: {[l.name() for l in _proy().layoutManager().layouts()]}")
+    ruta = _libre(ruta, sobrescribir)
+    ex = QgsLayoutExporter(lay)
+    ext = os.path.splitext(ruta)[1].lower()
+    if ext == ".pdf":
+        s = QgsLayoutExporter.PdfExportSettings()
+        s.dpi = dpi
+        r = ex.exportToPdf(ruta, s)
+    elif ext == ".svg":
+        s = QgsLayoutExporter.SvgExportSettings()
+        s.dpi = dpi
+        r = ex.exportToSvg(ruta, s)
+    else:
+        s = QgsLayoutExporter.ImageExportSettings()
+        s.dpi = dpi
+        r = ex.exportToImage(ruta, s)
+    if r != QgsLayoutExporter.Success:
+        raise RuntimeError(f"Falló la exportación (código {r})")
+    return {"guardado": ruta}
+
+
+def proyecto_archivo(accion, ruta=None, forzar=False):
+    p = _proy()
+    if accion == "guardar_como":
+        destino = _libre(ruta or (os.path.splitext(p.fileName())[0] + "_copia.qgz"))
+        if not p.write(destino):
+            raise RuntimeError("No se pudo guardar")
+        return {"guardado": destino}
+    if accion == "guardar":
+        if not forzar:
+            raise PermissionError("Para guardar sobre el proyecto actual usa forzar=True (o guardar_como para una copia)")
+        p.write()
+        return {"guardado": p.fileName()}
+    if accion == "abrir":
+        if p.isDirty() and not forzar:
+            raise PermissionError("El proyecto actual tiene cambios sin guardar; guárdalo o usa forzar=True")
+        if not p.read(ruta):
+            raise RuntimeError(f"No se pudo abrir {ruta}")
+        return {"abierto": ruta, "capas": len(p.mapLayers())}
+    raise ValueError("accion: guardar_como, guardar o abrir")
+
+
+# ------------------------------------------------------------------------------------------- código libre
+def _python_permitido():
+    v = QSettings().value("chaski_gis/permitir_python", False)
+    return v is True or str(v).lower() == "true"
+
+
+def ejecutar_python(codigo):
+    if not _python_permitido():
+        raise PermissionError("El código libre está desactivado. Actívalo en QGIS: menú Complementos > Chaski GIS > Permitir código Python")
+    import processing
+    import qgis.core as qc
+    ns = {n: getattr(qc, n) for n in dir(qc) if n.startswith("Qgs") or n == "Qgis"}
+    ns.update(iface=iface, project=_proy(), processing=processing, resultado=None)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        exec(codigo, ns)
+    return {"salida": buf.getvalue()[-8000:], "resultado": _val(ns.get("resultado")) if not isinstance(ns.get("resultado"), (list, dict))
+            else ns.get("resultado")}
+
+
+ORDENES = {f.__name__: f for f in (
+    ping, proyecto, capas, cargar_capa, cargar_servicio, info_capa, atributos, valores, seleccionar, guardar_capa,
+    actualizar_campo, buscar_algoritmos, ayuda_algoritmo, ejecutar_algoritmo, estilo, etiquetas, zoom, organizar,
+    exportar_vista, crear_layout, exportar_layout, proyecto_archivo, ejecutar_python)}
+
+
+def despachar(cmd, args):
+    if cmd not in ORDENES:
+        raise ValueError(f"Orden desconocida: {cmd}")
+    return ORDENES[cmd](**args)
