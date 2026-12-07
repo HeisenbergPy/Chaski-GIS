@@ -564,9 +564,10 @@ def qgis_ver_layout(nombre: str, dpi: int = 60) -> Image:
 
 
 @herramienta("QGIS: guardar o abrir proyecto", "cambia")
-def qgis_proyecto(accion: str, ruta: str | None = None, forzar: bool = False) -> dict:
-    """accion = guardar_como (copia nueva), guardar (sobre el actual, solo con forzar=True) o abrir (otro proyecto)."""
-    return puentes.qgis("proyecto_archivo", accion=accion, ruta=ruta, forzar=forzar)
+def qgis_proyecto(accion: str, ruta: str | None = None, forzar: bool = False, crs: str | None = None) -> dict:
+    """accion = guardar_como (copia nueva), guardar (sobre el actual, solo con forzar=True), abrir (otro proyecto)
+    o crs (cambia el sistema de coordenadas del proyecto, p. ej. crs='EPSG:32718' para UTM 18 Sur)."""
+    return puentes.qgis("proyecto_archivo", accion=accion, ruta=ruta, forzar=forzar, crs=crs)
 
 
 @herramienta("QGIS: código PyQGIS", "cambia")

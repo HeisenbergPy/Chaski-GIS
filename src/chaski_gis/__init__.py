@@ -6,5 +6,5 @@ entre Claude, QGIS, ArcGIS Pro, los datos de tu computadora y los servicios geog
 Copyright 2026 Team AndeanX. Licencia Apache 2.0 (ver LICENSE y NOTICE).
 """
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 CREDITO = "Chaski GIS by AndeanX"

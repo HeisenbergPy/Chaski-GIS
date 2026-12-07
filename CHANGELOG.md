@@ -1,4 +1,21 @@
-# Chaski GIS by AndeanX 0.1.0
+# Novedades de Chaski GIS by AndeanX
+
+## 0.1.1 (diciembre de 2026)
+
+**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.1.1.zip` de esta página y, en QGIS, entra a
+*Complementos > Administrar e instalar > Instalar a partir de ZIP*.
+
+### Mejoras
+- `qgis_proyecto` cambia el sistema de coordenadas del proyecto (`accion="crs"`), sin necesidad de código libre.
+- `qgis_zoom` y `qgis_ver_mapa` funcionan también con QGIS sin ventana (servidores y pruebas automáticas).
+- Los DEM y sombreados se dibujan con remuestreo bilineal: sin escalones ni rayas al acercar.
+- En la simbología categorizada, los valores vacíos van en gris como "Sin dato", al final de la leyenda.
+- En capas de puntos, `grosor` define el tamaño del símbolo y el borde queda fino.
+- Las coordenadas superiores de la grilla ya no chocan con el subtítulo del layout.
+- Ejemplo reproducible de la Cordillera Blanca en `docs/demo/cordillera_blanca.py`.
+- README renovado, guía para contribuir, política de seguridad, `CITATION.cff` y plantillas de issues.
+
+## 0.1.0 (diciembre de 2026)
 
 Primera versión pública (diciembre de 2026).
 
@@ -11,7 +28,7 @@ Primera versión pública (diciembre de 2026).
 claude mcp add chaski-gis -s user -- uvx --from git+https://github.com/HeisenbergPy/Chaski-GIS chaski-gis
 ```
 
-## Qué trae
+### Qué trae
 - 54 herramientas en cinco grupos: tus datos, la web, QGIS en vivo, ArcGIS Pro y ArcMap, y diagnóstico.
 - Complemento de QGIS para 3.28 a 4.x (probado en 3.44 y 4.2): Processing, simbología, etiquetas y layouts con leyenda
   que se ajusta sola.

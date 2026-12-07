@@ -1,0 +1,20 @@
+name: Proponer una mejora
+description: Una herramienta, fuente de datos o idea nueva
+labels: [mejora]
+body:
+  - type: textarea
+    id: necesidad
+    attributes:
+      label: Qué necesitas hacer
+      description: Describe el trabajo, no la solución. Por ejemplo, "bajar las estaciones hidrométricas de la ANA de mi cuenca".
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Cómo te imaginas la solución
+  - type: input
+    id: fuente
+    attributes:
+      label: Fuente de datos (si aplica)
+      placeholder: URL del servicio o portal

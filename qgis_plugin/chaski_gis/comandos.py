@@ -57,7 +57,7 @@ from qgis.PyQt.QtCore import QSettings, QSize
 from qgis.PyQt.QtGui import QColor, QFont
 from qgis.PyQt.QtXml import QDomDocument
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 TIPOS_CAPA = {"source", "vector", "raster", "layer", "multilayer", "mesh", "pointcloud", "vectortile"}
 EXT_RASTER = {".tif", ".tiff", ".img", ".vrt", ".asc", ".jp2", ".nc", ".hdf", ".dem", ".bil", ".hgt", ".grd", ".sid", ".ecw"}
 DRIVERS = {
@@ -628,13 +628,31 @@ def _simbolo(l, color=None, color_borde=None, grosor=None):
     if color_borde and hasattr(capa_s, "setStrokeColor"):
         capa_s.setStrokeColor(QColor(color_borde))
     if grosor is not None:
-        if hasattr(capa_s, "setStrokeWidth"):
-            capa_s.setStrokeWidth(float(grosor))
-        if hasattr(s, "setWidth") and "Line" in type(s).__name__:
-            s.setWidth(float(grosor))
-        if hasattr(s, "setSize") and "Marker" in type(s).__name__:
+        tipo = type(s).__name__
+        if "Marker" in tipo:  # en puntos, grosor es el tamaño del símbolo; el borde queda fino
             s.setSize(float(grosor))
+        elif "Line" in tipo:
+            s.setWidth(float(grosor))
+        elif hasattr(capa_s, "setStrokeWidth"):
+            capa_s.setStrokeWidth(float(grosor))
     return s
+
+
+def _suavizar(l):
+    """Remuestreo bilineal antes de dibujar: sin escalones ni rayas al acercar un DEM de 30 m."""
+    with contextlib.suppress(Exception):
+        metodo = _enum("QgsRasterDataProvider.ResamplingMethod.Bilinear", "QgsRasterDataProvider.Bilinear")
+        prov = l.dataProvider()
+        if prov.enableProviderResampling(True):
+            prov.setZoomedInResamplingMethod(metodo)
+            prov.setZoomedOutResamplingMethod(metodo)
+            l.setResamplingStage(_enum("Qgis.RasterResamplingStage.Provider", "QgsRasterPipe.ResamplingStage.Provider"))
+            return
+    with contextlib.suppress(Exception):
+        from qgis.core import QgsBilinearRasterResampler, QgsCubicRasterResampler
+
+        l.resampleFilter().setZoomedInResampler(QgsBilinearRasterResampler())
+        l.resampleFilter().setZoomedOutResampler(QgsCubicRasterResampler())
 
 
 def _numero(v, rango):
@@ -698,7 +716,8 @@ def estilo(
             i = l.fields().indexOf(campo)
             if i < 0:
                 raise ValueError(f"No existe el campo '{campo}'")
-            vals = sorted(l.uniqueValues(i), key=lambda v: str(_val(v)))
+            todos = list(l.uniqueValues(i))
+            vals = sorted((v for v in todos if _val(v) is not None), key=lambda v: str(_val(v)))
             if len(vals) > 400:
                 raise ValueError(f"'{campo}' tiene {len(vals)} valores distintos; usa graduado o agrupa antes")
             r = _rampa(rampa, invertir)
@@ -706,6 +725,9 @@ def estilo(
             for k, v in enumerate(vals):
                 c = (colores or {}).get(str(_val(v))) or r.color(k / max(1, len(vals) - 1)).name()
                 cats.append(QgsRendererCategory(v, _simbolo(l, c, color_borde, grosor), str(_val(v))))
+            if len(vals) < len(todos):  # vacíos: gris neutro al final de la leyenda, nunca un color de la rampa
+                c = (colores or {}).get("Sin dato") or "#d9d9d9"
+                cats.append(QgsRendererCategory(None, _simbolo(l, c, color_borde, grosor), "Sin dato"))
             l.setRenderer(QgsCategorizedSymbolRenderer(campo, cats))
         elif tipo == "graduado":
             r = QgsGraduatedSymbolRenderer(campo)
@@ -742,6 +764,7 @@ def estilo(
             raise ValueError("Para vectores: simple, categorizado, graduado o archivo")
     else:
         prov = l.dataProvider()
+        _suavizar(l)
         if tipo == "sombreado":
             l.setRenderer(QgsHillshadeRenderer(prov, 1, 315.0, 45.0))
         elif tipo in ("raster_color", "simple"):
@@ -809,27 +832,45 @@ def etiquetas(capa, campo, tamano=9, color="#222222", halo=True, activar=True):
 
 
 # ------------------------------------------------------------------------------------------------ vista
+# Sin ventana (QGIS sin interfaz, servidores, pruebas) la vista se guarda aquí y se dibuja con las capas visibles
+_VISTA = {"extension": None}
+
+
 def _lienzo():
-    if not iface:
-        raise RuntimeError("Esta orden necesita la ventana de QGIS")
-    return iface.mapCanvas()
+    return iface.mapCanvas() if iface else None
+
+
+def _crs_mapa():
+    c = _lienzo()
+    return c.mapSettings().destinationCrs() if c else _proy().crs()
+
+
+def _extension_visible():
+    """Extensión de las capas visibles, en el CRS del proyecto."""
+    ext = QgsRectangle()
+    for l in _proy().layerTreeRoot().checkedLayers():
+        if l.isValid() and not l.extent().isEmpty():
+            ext.combineExtentWith(QgsCoordinateTransform(l.crs(), _proy().crs(), _proy()).transformBoundingBox(l.extent()))
+    return ext
 
 
 def zoom(capa=None, bbox=None, crs="EPSG:4326"):
-    c = _lienzo()
+    destino = _crs_mapa()
     if capa:
         l = _capa(capa)
-        ext = QgsCoordinateTransform(l.crs(), c.mapSettings().destinationCrs(), _proy()).transformBoundingBox(l.extent())
+        ext = QgsCoordinateTransform(l.crs(), destino, _proy()).transformBoundingBox(l.extent())
     elif bbox:
-        ext = QgsCoordinateTransform(QgsCoordinateReferenceSystem(crs), c.mapSettings().destinationCrs(), _proy()).transformBoundingBox(
-            QgsRectangle(*bbox)
-        )
+        ext = QgsCoordinateTransform(QgsCoordinateReferenceSystem(crs), destino, _proy()).transformBoundingBox(QgsRectangle(*bbox))
     else:
         raise ValueError("Indica capa o bbox")
     ext.scale(1.05)
-    c.setExtent(ext)
-    c.refresh()
-    return {"vista": [ext.xMinimum(), ext.yMinimum(), ext.xMaximum(), ext.yMaximum()]}
+    c = _lienzo()
+    if c:
+        c.setExtent(ext)
+        c.refresh()
+    else:
+        _VISTA["extension"] = QgsRectangle(ext)
+    return {"vista": [ext.xMinimum(), ext.yMinimum(), ext.xMaximum(), ext.yMaximum()], "crs": destino.authid()}
 
 
 def organizar(capa, visible=None, posicion=None, quitar=False, renombrar=None):
@@ -852,13 +893,26 @@ def organizar(capa, visible=None, posicion=None, quitar=False, renombrar=None):
     return _resumen(l)
 
 
-def exportar_vista(ruta, ancho=1400):
+def exportar_vista(ruta, ancho=1400, alto=None):
     c = _lienzo()
-    from qgis.core import QgsMapRendererParallelJob
+    from qgis.core import QgsMapRendererParallelJob, QgsMapSettings
 
-    ms = c.mapSettings()
-    w, h = ms.outputSize().width(), ms.outputSize().height()
-    ms.setOutputSize(QSize(int(ancho), int(ancho * h / max(1, w))))
+    if c:
+        ms = c.mapSettings()
+        w, h = ms.outputSize().width(), ms.outputSize().height()
+    else:
+        ms = QgsMapSettings()
+        ms.setLayers(_proy().layerTreeRoot().checkedLayers())
+        ms.setDestinationCrs(_proy().crs())
+        ms.setTransformContext(_proy().transformContext())
+        ms.setBackgroundColor(QColor("#ffffff"))
+        ext = _VISTA["extension"] or _extension_visible()
+        if ext.isEmpty():
+            raise RuntimeError("No hay capas visibles para dibujar")
+        ms.setExtent(ext)
+        w, h = ext.width(), ext.height()
+    alto = int(alto) if alto else int(ancho * h / max(1e-9, w))
+    ms.setOutputSize(QSize(int(ancho), alto))
     job = QgsMapRendererParallelJob(ms)
     job.start()
     job.waitForFinished()
@@ -961,8 +1015,9 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
         alto_pie = 14 if W > H else 46
         g = 6 if grilla else 0  # espacio para las coordenadas a los costados del marco
         mapa = QgsLayoutItemMap(lay)
-        mapa.attemptMove(QgsLayoutPoint(m + g, 26))
-        mapa.attemptResize(QgsLayoutSize(W - 2 * m - panel - (4 if panel else 0) - 2 * g, H - 26 - m - alto_pie - (4 if grilla else 0)))
+        arriba = 26 + g  # las coordenadas de arriba van entre el subtítulo y el marco
+        mapa.attemptMove(QgsLayoutPoint(m + g, arriba))
+        mapa.attemptResize(QgsLayoutSize(W - 2 * m - panel - (4 if panel else 0) - 2 * g, H - arriba - m - alto_pie - (4 if grilla else 0)))
         mapa.setFrameEnabled(True)
         lay.addLayoutItem(mapa)
     # contenido del mapa
@@ -1065,7 +1120,7 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
                 f"Fuente: {fuente}" if fuente else None,
                 f"Elaborado por: {autor}" if autor else None,
                 f"Sistema: {p.crs().authid()}",
-                "Hecho con Chaski GIS by AndeanX",
+                None if autor and "Chaski GIS" in autor else "Hecho con Chaski GIS by AndeanX",
             ]
             if x
         )
@@ -1170,8 +1225,18 @@ def exportar_layout(nombre, ruta, dpi=300, sobrescribir=False):
     return {"guardado": ruta}
 
 
-def proyecto_archivo(accion, ruta=None, forzar=False):
+def proyecto_archivo(accion, ruta=None, forzar=False, crs=None):
     p = _proy()
+    if accion == "crs":
+        nuevo = QgsCoordinateReferenceSystem(crs or "")
+        if not nuevo.isValid():
+            raise ValueError(f"Sistema de coordenadas no válido: {crs} (usa un código como EPSG:32718)")
+        p.setCrs(nuevo)
+        c = _lienzo()
+        if c:
+            c.refresh()
+        _VISTA["extension"] = None
+        return {"crs": nuevo.authid(), "descripcion": nuevo.description()}
     if accion == "guardar_como":
         destino = _libre(ruta or (os.path.splitext(p.fileName())[0] + "_copia.qgz"))
         if not p.write(destino):
@@ -1188,7 +1253,7 @@ def proyecto_archivo(accion, ruta=None, forzar=False):
         if not p.read(ruta):
             raise RuntimeError(f"No se pudo abrir {ruta}")
         return {"abierto": ruta, "capas": len(p.mapLayers())}
-    raise ValueError("accion: guardar_como, guardar o abrir")
+    raise ValueError("accion: guardar_como, guardar, abrir o crs")
 
 
 # ------------------------------------------------------------------------------------------- código libre

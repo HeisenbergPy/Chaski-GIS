@@ -1,4 +1,4 @@
-# Al marcar una versión (git tag v0.1.0), arma el ZIP del complemento de QGIS y crea el Release
+# Al marcar una versión (git tag v0.1.1), arma el ZIP del complemento de QGIS y crea el Release con sus novedades
 name: publicar
 on:
   push:
@@ -18,5 +18,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="## $version" '$0 ~ "^"v {s=1; next} /^## / && s {exit} s' CHANGELOG.md > notas.md
           gh release create "$GITHUB_REF_NAME" "chaski_gis_qgis_${GITHUB_REF_NAME}.zip" \
-            --title "Chaski GIS by AndeanX ${GITHUB_REF_NAME}" --notes-file CHANGELOG.md
+            --title "Chaski GIS by AndeanX ${GITHUB_REF_NAME}" --notes-file notas.md

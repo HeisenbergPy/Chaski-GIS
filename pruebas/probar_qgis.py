@@ -107,7 +107,13 @@ paso(
 )
 paso("exportar layout png", "exportar_layout", nombre="Mapa geológico", ruta=os.path.join(salida, "layout.png"), dpi=80)
 paso("exportar layout pdf", "exportar_layout", nombre="Mapa geológico", ruta=os.path.join(salida, "layout.pdf"), dpi=150)
-paso("vista sin ventana", "exportar_vista", esperar_error="ventana", ruta=os.path.join(salida, "x.png"))
+paso("crs del proyecto", "proyecto_archivo", accion="crs", crs="EPSG:32717")
+paso("crs no válido", "proyecto_archivo", esperar_error="no válido", accion="crs", crs="EPSG:999999")
+paso("zoom sin ventana", "zoom", capa="litologia")
+vista = paso("vista sin ventana", "exportar_vista", ruta=os.path.join(salida, "vista.png"), ancho=900) or {}
+if not os.path.getsize(vista.get("guardado", os.devnull)):
+    fallas.append("vista vacía")
+    print("FALLA vista vacía")
 paso("python bloqueado", "ejecutar_python", esperar_error="desactivado", codigo="resultado = 1")
 paso("guardar como", "proyecto_archivo", accion="guardar_como", ruta=os.path.join(salida, "prueba.qgz"))
 paso("guardar encima (bloqueado)", "proyecto_archivo", accion="guardar", esperar_error="forzar")

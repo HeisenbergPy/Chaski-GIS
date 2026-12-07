@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "Si usas Chaski GIS en un trabajo académico o técnico, cítalo así."
+title: "Chaski GIS by AndeanX: servidor MCP para QGIS, ArcGIS Pro, ArcMap y datos geográficos abiertos del Perú"
+type: software
+authors:
+  - name: "Team AndeanX"
+version: 0.1.1
+date-released: 2026-12-06
+license: Apache-2.0
+repository-code: "https://github.com/HeisenbergPy/Chaski-GIS"
+keywords:
+  - GIS
+  - MCP
+  - QGIS
+  - ArcGIS
+  - geología
+  - Perú

@@ -1,0 +1,30 @@
+name: Reportar un error
+description: Algo no funciona como debería
+labels: [error]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: Qué pasó
+      description: Lo que pediste, lo que esperabas y lo que ocurrió. Incluye el mensaje de error si lo hay.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Cómo reproducirlo
+      placeholder: "1. Pedí ...\n2. Chaski usó la herramienta ...\n3. ..."
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostico
+    attributes:
+      label: Diagnóstico
+      description: Pega la salida de `chaski-gis diagnostico` (revisa que no tenga rutas o datos que prefieras no compartir).
+      render: json
+  - type: dropdown
+    id: programa
+    attributes:
+      label: Programa
+      multiple: true
+      options: [QGIS 3, QGIS 4, ArcGIS Pro, ArcMap, Solo datos o web]
