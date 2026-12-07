@@ -243,6 +243,12 @@ def agregar_capas(aprx, rutas, mapa=None, salida=None):
         return {"capas_agregadas": nombres, "copia_guardada": destino}
     p = arcpy.mp.ArcGISProject(aprx)
     mapas = p.listMaps(mapa) if mapa else p.listMaps()
+    if not mapas and mapa and p.listMaps():  # un mapa nuevo (ubicación, detalle...) en el sistema del primero
+        nuevo = p.createMap(mapa)
+        nuevo.spatialReference = p.listMaps()[0].spatialReference
+        for l in nuevo.listLayers():
+            nuevo.removeLayer(l)
+        mapas = [nuevo]
     if not mapas:
         raise ValueError("No existe el mapa '%s'" % mapa)
     nombres = [mapas[0].addDataFromPath(r).name for r in rutas]
@@ -310,8 +316,375 @@ def ping():
     return {"ok": True, "python": sys.version.split()[0]}
 
 
+# ------------------------------------------------------------------------------------------------- ArcGIS Pro: mapa y layout
+# Estas órdenes son solo de Pro (arcpy.mp). Cada una guarda una COPIA del proyecto, como las demás.
+def _proyecto_pro(aprx):
+    arcpy = _arcpy()
+    if not _es_pro():
+        raise RuntimeError("Esta herramienta es solo de ArcGIS Pro")
+    return arcpy.mp.ArcGISProject(aprx)
+
+
+def _copia(aprx, salida):
+    base, ext = os.path.splitext(aprx)
+    return _libre(salida or base + "_chaski" + ext)
+
+
+def _mapa_pro(p, mapa=None):
+    mapas = p.listMaps(mapa) if mapa else p.listMaps()
+    if not mapas:
+        raise ValueError("No existe el mapa '%s'. Hay: %s" % (mapa, [m.name for m in p.listMaps()]))
+    return mapas[0]
+
+
+def _capa_pro(m, nombre):
+    capas = [l for l in m.listLayers() if l.name == nombre]
+    if not capas:
+        capas = [l for l in m.listLayers() if l.name.lower() == nombre.lower()]
+    if not capas:
+        raise ValueError("No existe la capa '%s' en el mapa '%s'. Hay: %s" % (nombre, m.name, [l.name for l in m.listLayers()]))
+    return capas[0]
+
+
+def _rgb(color, alfa=100):
+    c = color.lstrip("#")
+    if len(c) == 8:  # #RRGGBBAA
+        alfa = int(round(int(c[6:8], 16) / 2.55))
+    return {"RGB": [int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), alfa]}
+
+
+def _cim_rgb(color):
+    arcpy = _arcpy()
+    c = arcpy.cim.CreateCIMObjectFromClassName("CIMRGBColor", "V3")
+    v = _rgb(color)["RGB"]
+    c.values = [v[0], v[1], v[2], v[3]]
+    return c
+
+
+def _plantilla_vacia():
+    info = _arcpy().GetInstallInfo()
+    r = os.path.join(info["InstallDir"], "Resources", "ArcToolBox", "Services", "routingservices", "data", "Blank.aprx")
+    if not os.path.exists(r):
+        raise RuntimeError("No encuentro el proyecto en blanco de ArcGIS Pro; indica 'plantilla' (un .aprx)")
+    return r
+
+
+def _atbx_vacio(ruta, nombre):
+    import zipfile
+
+    with zipfile.ZipFile(ruta, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("toolbox.content", json.dumps({"version": "1.0", "alias": "", "displayname": "$rc:title", "toolsets": {}}))
+        z.writestr("toolbox.content.rc", json.dumps({"map": {"title": nombre}}))
+
+
+def crear_proyecto(ruta, mapa="Mapa", crs=None, plantilla=None, fondo=None):
+    """Proyecto .aprx nuevo con un mapa vacío (sin mapa base) en el sistema de coordenadas pedido."""
+    arcpy = _arcpy()
+    if not ruta.lower().endswith(".aprx"):
+        raise ValueError("La ruta debe terminar en .aprx")
+    p = _proyecto_pro(plantilla or _plantilla_vacia())
+    destino = _libre(ruta)
+    mapas = p.listMaps()
+    if mapas:  # el proyecto en blanco trae un mapa: se renombra para que sea el primero (el que usan las demás órdenes)
+        m = (p.listMaps(mapa) or mapas)[0]
+        m.name = mapa
+    else:
+        m = p.createMap(mapa)
+    for l in m.listLayers():
+        if getattr(l, "isBasemapLayer", False):
+            m.removeLayer(l)
+    if crs:
+        codigo = str(crs).upper().replace("EPSG:", "")
+        m.spatialReference = arcpy.SpatialReference(int(codigo)) if codigo.isdigit() else arcpy.SpatialReference(crs)
+    if fondo:  # color de fondo del mapa (p. ej. el mar donde no hay datos)
+        cim_mapa = m.getDefinition("V3")
+        cim_mapa.backgroundColor = _cim_rgb(fondo)
+        m.setDefinition(cim_mapa)
+    # carpeta y geodatabase propias, al lado del proyecto (el proyecto en blanco apunta a la carpeta de instalación)
+    carpeta, nombre = os.path.split(os.path.splitext(destino)[0])
+    gdb = os.path.join(carpeta, nombre + ".gdb")
+    if not os.path.exists(gdb):
+        with _sin_salida():
+            arcpy.management.CreateFileGDB(carpeta, nombre + ".gdb")
+    p.homeFolder = carpeta
+    p.defaultGeodatabase = gdb
+    atbx = os.path.join(carpeta, nombre + ".atbx")  # caja de herramientas vacía propia (si no, Pro pide repararla)
+    if not os.path.exists(atbx):
+        _atbx_vacio(atbx, nombre)
+    with contextlib.suppress(Exception):
+        p.defaultToolbox = atbx
+    with contextlib.suppress(Exception):  # quita la conexión a la carpeta de instalación
+        p.updateFolderConnections([f for f in p.folderConnections if "routingservices" not in f["connectionString"].lower()] +
+                                  [{"connectionString": carpeta, "alias": "", "isHomeFolder": True}], validate=False)
+    p.saveACopy(destino)
+    return {"proyecto": destino, "mapa": m.name, "crs": m.spatialReference.name, "geodatabase": gdb}
+
+
+def _simbolo(s, color=None, color_borde=None, grosor=None, tipo_geo=None):
+    if color:
+        s.color = _rgb(color)
+    if color_borde:
+        try:
+            s.outlineColor = _rgb(color_borde)
+        except Exception:  # noqa: BLE001  (las líneas no tienen borde)
+            pass
+    if grosor is not None:
+        if tipo_geo == "Point":
+            s.size = float(grosor) * 2.835  # mm a puntos
+        elif tipo_geo == "Polyline":
+            s.width = float(grosor) * 2.835
+        else:
+            try:
+                s.outlineWidth = float(grosor) * 2.835
+            except Exception:  # noqa: BLE001
+                pass
+
+
+FORMAS_PRO = {"circulo": "Circle 1", "cuadrado": "Square 1", "rombo": "Diamond 1", "triangulo": "Triangle 1",
+              "estrella": "Star 1", "cruz": "Cross 1"}
+
+
+def estilo(aprx, capa, tipo="simple", campo=None, colores=None, color=None, color_borde=None, grosor=None,
+           transparencia=None, archivo_estilo=None, rampa=None, modo=None, forma=None, mapa=None, salida=None):
+    """Simbología de una capa de un .aprx (copia): simple, valores_unicos, estirado (raster) o archivo (.lyrx).
+    colores = {valor: '#hex'}; grosor en mm (tamaño en puntos); modo = 'multiplicar' para sombreados."""
+    arcpy = _arcpy()
+    p = _proyecto_pro(aprx)
+    m = _mapa_pro(p, mapa)
+    l = _capa_pro(m, capa)
+    destino = _copia(aprx, salida)
+    if tipo == "archivo":
+        if not archivo_estilo or not os.path.exists(archivo_estilo):
+            raise ValueError("Indica 'archivo_estilo' con un .lyrx existente")
+        fuente = arcpy.mp.LayerFile(archivo_estilo).listLayers()[0]
+        l.symbology = fuente.symbology
+    elif l.isRasterLayer:
+        sym = l.symbology
+        if hasattr(sym, "updateColorizer"):
+            sym.updateColorizer("RasterStretchColorizer")
+            if rampa:
+                rs = p.listColorRamps(rampa)
+                if not rs:
+                    raise ValueError("No existe la rampa '%s'" % rampa)
+                sym.colorizer.colorRamp = rs[0]
+            l.symbology = sym
+    else:
+        geo = arcpy.Describe(l.dataSource).shapeType if l.supports("DATASOURCE") else None
+        sym = l.symbology
+        if tipo == "simple":
+            sym.updateRenderer("SimpleRenderer")
+            if forma and geo == "Point":
+                try:
+                    sym.renderer.symbol.applySymbolFromGallery(FORMAS_PRO.get(forma, forma))
+                except Exception:  # noqa: BLE001
+                    pass
+            _simbolo(sym.renderer.symbol, color, color_borde, grosor, geo)
+        elif tipo == "valores_unicos":
+            if not campo:
+                raise ValueError("Indica 'campo' para valores únicos")
+            sym.updateRenderer("UniqueValueRenderer")
+            sym.renderer.fields = [campo]
+            l.symbology = sym
+            sym = l.symbology
+            colores = colores or {}
+            for g in sym.renderer.groups:
+                for it in g.items:
+                    v = str(it.values[0][0]) if it.values and it.values[0] else ""
+                    c = colores.get(v)
+                    if c is None and v in ("<Null>", "", "None"):
+                        c = colores.get("Sin dato", "#d9d9d9")
+                    _simbolo(it.symbol, c, color_borde, grosor, geo)
+            l.symbology = sym
+            if colores:  # la leyenda sigue el orden de 'colores'
+                orden = dict((str(k), i) for i, k in enumerate(colores))
+                cim = l.getDefinition("V3")
+                for g in cim.renderer.groups:
+                    g.classes = sorted(g.classes, key=lambda c: (orden.get(str(c.values[0].fieldValues[0]) if c.values else "", len(orden)),
+                                                                  c.label))
+                l.setDefinition(cim)
+            sym = l.symbology
+        else:
+            raise ValueError("tipo: simple, valores_unicos, estirado (raster) o archivo")
+        l.symbology = sym
+    if transparencia is not None:
+        l.transparency = int(transparencia)
+    if modo:
+        cim = l.getDefinition("V3")
+        cim.blendingMode = {"multiplicar": "Multiply", "normal": "Normal", "pantalla": "Screen"}.get(modo, modo)
+        l.setDefinition(cim)
+    p.saveACopy(destino)
+    return {"capa": l.name, "simbologia": tipo, "copia_guardada": destino}
+
+
+def etiquetas(aprx, capa, campo, tamano=9, color="#222222", letra=None, negrita=False, halo=True, activar=True,
+              mapa=None, salida=None):
+    """Etiquetas de una capa de un .aprx (copia) con un campo, en la letra y tamaño pedidos."""
+    arcpy = _arcpy()
+    p = _proyecto_pro(aprx)
+    m = _mapa_pro(p, mapa)
+    l = _capa_pro(m, capa)
+    destino = _copia(aprx, salida)
+    if not activar:
+        l.showLabels = False
+        p.saveACopy(destino)
+        return {"etiquetas": False, "copia_guardada": destino}
+    lc = l.listLabelClasses()[0]
+    lc.expression = "$feature.%s" % campo
+    lc.visible = True
+    l.showLabels = True
+    cim = l.getDefinition("V3")
+    ts = cim.labelClasses[0].textSymbol.symbol
+    ts.height = float(tamano)
+    if letra:
+        ts.fontFamilyName = letra
+    ts.fontStyleName = "Bold" if negrita else "Regular"
+    try:
+        ts.symbol.symbolLayers[0].color = _cim_rgb(color)
+    except Exception:  # noqa: BLE001
+        pass
+    if halo:
+        relleno = arcpy.cim.CreateCIMObjectFromClassName("CIMSolidFill", "V3")
+        relleno.color = _cim_rgb("#ffffff")
+        poligono = arcpy.cim.CreateCIMObjectFromClassName("CIMPolygonSymbol", "V3")
+        poligono.symbolLayers = [relleno]
+        ts.haloSymbol = poligono
+        ts.haloSize = 1
+    l.setDefinition(cim)
+    p.saveACopy(destino)
+    return {"etiquetas": True, "campo": campo, "copia_guardada": destino}
+
+
+def organizar(aprx, capa, visible=None, renombrar=None, quitar=False, debajo_de=None, encima_de=None, mapa=None, salida=None):
+    """Orden, visibilidad, nombre o retiro de una capa de un .aprx (copia)."""
+    p = _proyecto_pro(aprx)
+    m = _mapa_pro(p, mapa)
+    l = _capa_pro(m, capa)
+    destino = _copia(aprx, salida)
+    if quitar:
+        m.removeLayer(l)
+    else:
+        if visible is not None:
+            l.visible = bool(visible)
+        if debajo_de or encima_de:
+            ref = _capa_pro(m, debajo_de or encima_de)
+            if ref.name != l.name:
+                m.moveLayer(ref, l, "AFTER" if debajo_de else "BEFORE")
+        if renombrar:
+            l.name = renombrar
+    p.saveACopy(destino)
+    return {"capa": renombrar or capa, "copia_guardada": destino}
+
+
+def crear_layout(aprx, plantilla, marcos=None, textos=None, leyenda=None, salida=None):
+    """Importa un layout de plantilla (.pagx) a un .aprx (copia) y apunta sus marcos de mapa.
+    marcos = {nombre del marco: {"mapa": nombre, "capa": capa para encuadrar, "bbox": [xmin, ymin, xmax, ymax],
+    "escala": 50000, "margen": 0.05, "muestra": marco cuyo encuadre se dibuja como recuadro, "fondo": "#bfe3f5"}};
+    textos = {nombre del texto: texto nuevo}; leyenda = capas en ese orden."""
+    arcpy = _arcpy()
+    p = _proyecto_pro(aprx)
+    if not os.path.exists(plantilla):
+        raise ValueError("No existe la plantilla %s" % plantilla)
+    destino = _copia(aprx, salida)
+    antes = set(m.name for m in p.listMaps())
+    lay = p.importDocument(plantilla)
+    hechos = []
+    for mf in lay.listElements("MAPFRAME_ELEMENT"):
+        cfg = (marcos or {}).get(mf.name)
+        if cfg is None:
+            continue
+        if cfg.get("mapa"):
+            mf.map = _mapa_pro(p, cfg["mapa"])
+        if cfg.get("bbox"):
+            b = cfg["bbox"]
+            ext = arcpy.Extent(b[0], b[1], b[2], b[3])
+            ext.spatialReference = mf.map.spatialReference
+            mf.camera.setExtent(ext)
+        elif cfg.get("capa"):
+            ext = mf.getLayerExtent(_capa_pro(mf.map, cfg["capa"]), False, True)
+            mg = float(cfg.get("margen", 0.05))
+            dx, dy = (ext.XMax - ext.XMin) * mg, (ext.YMax - ext.YMin) * mg
+            nuevo = arcpy.Extent(ext.XMin - dx, ext.YMin - dy, ext.XMax + dx, ext.YMax + dy)
+            nuevo.spatialReference = ext.spatialReference
+            mf.camera.setExtent(nuevo)
+        if cfg.get("escala"):
+            mf.camera.scale = float(cfg["escala"])
+        if cfg.get("fondo") and mf.map is not None:  # Pro pinta el fondo del marco con el color de fondo del mapa
+            cim_mapa = mf.map.getDefinition("V3")
+            cim_mapa.backgroundColor = _cim_rgb(cfg["fondo"])
+            mf.map.setDefinition(cim_mapa)
+        hechos.append(mf.name)
+    # recuadro rojo con el encuadre de otro marco ("muestra": "detalle"), como en QGIS
+    recuadros = dict((k, v["muestra"]) for k, v in (marcos or {}).items() if v.get("muestra"))
+    fondos = dict((k, v["fondo"]) for k, v in (marcos or {}).items() if v.get("fondo"))
+    if recuadros or fondos:
+        cim = lay.getDefinition("V3")
+        for e in cim.elements:
+            if getattr(e, "name", None) in fondos:  # color de fondo del marco (p. ej. el mar donde no hay datos)
+                relleno = arcpy.cim.CreateCIMObjectFromClassName("CIMSolidFill", "V3")
+                relleno.color = _cim_rgb(fondos[e.name])
+                relleno.enable = True
+                fondo = arcpy.cim.CreateCIMObjectFromClassName("CIMPolygonSymbol", "V3")
+                fondo.symbolLayers = [relleno]
+                ref_fondo = arcpy.cim.CreateCIMObjectFromClassName("CIMSymbolReference", "V3")
+                ref_fondo.symbol = fondo
+                e.graphicFrame.backgroundSymbol = ref_fondo
+                e.useMapBackgroundColor = True
+            if getattr(e, "name", None) in recuadros:
+                ind = arcpy.cim.CreateCIMObjectFromClassName("CIMExtentIndicator", "V3")
+                ind.sourceMapFrame = recuadros[e.name]
+                ind.name = "Recuadro " + recuadros[e.name]
+                trazo = arcpy.cim.CreateCIMObjectFromClassName("CIMSolidStroke", "V3")
+                trazo.color = _cim_rgb("#e60000")
+                trazo.width = 1.7
+                trazo.enable = True
+                poligono = arcpy.cim.CreateCIMObjectFromClassName("CIMPolygonSymbol", "V3")
+                poligono.symbolLayers = [trazo]
+                ref = arcpy.cim.CreateCIMObjectFromClassName("CIMSymbolReference", "V3")
+                ref.symbol = poligono
+                ind.symbol = ref
+                e.extentIndicators = [ind]
+        lay.setDefinition(cim)
+    # los mapas vacíos que trajo la plantilla y ya no usa ningún marco se quitan
+    usados = set(mf.map.name for mf in lay.listElements("MAPFRAME_ELEMENT") if mf.map)
+    for m in p.listMaps():
+        if m.name not in antes and m.name not in usados:
+            p.deleteItem(m)
+    marcos_mapa = lay.listElements("MAPFRAME_ELEMENT")
+    principal = next((mf for mf in marcos_mapa if mf.name == "mapa"), marcos_mapa[0] if marcos_mapa else None)
+    for ley in lay.listElements("LEGEND_ELEMENT"):
+        mf = ley.mapFrame or principal
+        if mf is None or mf.map is None:
+            continue
+        for it in list(ley.items):
+            with contextlib.suppress(Exception):
+                ley.removeItem(it)
+        for nombre in leyenda or [l.name for l in mf.map.listLayers() if l.visible and not l.isBasemapLayer]:
+            with contextlib.suppress(Exception):
+                ley.addItem(_capa_pro(mf.map, nombre), "BOTTOM")
+    if leyenda:  # solo las capas pedidas, sin que se sumen solas; si no entran, la letra se achica
+        cim = lay.getDefinition("V3")
+        for e in cim.elements:
+            if type(e).__name__ == "CIMLegend":
+                e.autoAdd = False
+                e.items = [it for it in e.items if it.name in leyenda]
+                e.fittingStrategy = "AdjustFontSize"
+        lay.setDefinition(cim)
+    textos = dict(textos or {})
+    if principal is not None and principal.map is not None and "sistema" not in textos:
+        textos["sistema"] = principal.map.spatialReference.name.replace("_", " ")
+    cambiados = []
+    for t in lay.listElements("TEXT_ELEMENT"):
+        if t.name in textos:
+            t.text = textos[t.name] or " "
+            cambiados.append(t.name)
+    p.saveACopy(destino)
+    return {"layout": lay.name, "marcos": hechos, "textos": cambiados, "copia_guardada": destino,
+            "marcos_disponibles": [mf.name for mf in lay.listElements("MAPFRAME_ELEMENT")]}
+
+
 ORDENES = dict((f.__name__, f) for f in (ping, estado, proyecto, herramienta, ayuda, buscar, describir, exportar_layout,
-                                         agregar_capas, cambiar_textos, python))
+                                         agregar_capas, cambiar_textos, python, crear_proyecto, estilo, etiquetas,
+                                         organizar, crear_layout))
 
 
 def ejecutar(msg):

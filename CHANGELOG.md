@@ -1,11 +1,44 @@
 # Novedades de Chaski GIS by AndeanX
 
-## 0.1.1 (diciembre de 2026)
+## 0.2.0 (diciembre de 2026)
 
-**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.1.1.zip` de esta página y, en QGIS, entra a
+**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.2.0.zip` de esta página y, en QGIS, entra a
 *Complementos > Administrar e instalar > Instalar a partir de ZIP*.
 
+### Asesor (nuevo)
+- `chaski_recomendar`: dile qué quieres lograr con tus palabras y arma el paso a paso (fuentes, herramientas de cada
+  paso, tipo de mapa, colores, escala y errores comunes). Sabe 17 tipos de trabajo: mapa de ubicación, geológico,
+  relieve, pendientes, cuencas, susceptibilidad, inundación, vegetación, cambio de cobertura, alteración hidrotermal,
+  catastro minero, datos de campo, perfiles, mapas censales, accesibilidad, línea base ambiental y geoquímica.
+- `chaski_ideas`: proyectos y tesis por tema y nivel, con su pregunta y producto.
+- `chaski_consejo`: ayuda a decidir clases, colores, proyección, escala, layout, leyenda, DEM, imágenes,
+  normalización, interpolación, calidad de datos y formatos de entrega.
+- `chaski_capacidades`: todo lo que hace por grupo y lo que todavía no hace.
+- Recetas nuevas: `plan_de_trabajo`, `elegir_idea` y `perfil_geologico`.
+
+### Sin abrir QGIS ni ArcGIS (nuevo)
+- `datos_geoproceso`: buffer, recortar, intersectar, diferencia, unión espacial, contar puntos en polígonos,
+  disolver, medir (ha, km, UTM), centroides, simplificar y envolvente.
+- `datos_crear`: puntos, líneas o polígonos desde coordenadas (p. ej. vértices de una concesión).
+- `datos_convertir`: SHP, GPKG, GeoJSON, KML, KMZ, GPX, DXF, CSV y Excel (lee KMZ y KML con carpetas).
+- `datos_coordenadas`: grados, grados-minutos-segundos y UTM, en los dos sentidos.
+- `datos_estadisticas` y `datos_grafico`: área por unidad, totales por grupo y gráficos PNG para informes.
+- `raster_terreno`, `raster_indice` (NDVI, NDWI, NBR, SAVI, EVI y razones para óxidos de hierro y arcillas),
+  `raster_recortar`, `raster_reclasificar` (con hectáreas por clase), `raster_estadisticas` (por polígono) y
+  `raster_perfil` (perfil A-A' con las unidades geológicas que corta).
+- `web_geocodificar`: ubica un lugar por su nombre y da su bbox y su zona UTM.
+
+### Nuevo
+- ArcGIS Pro arma proyectos completos: `arcgis_crear_proyecto`, `arcgis_estilo`, `arcgis_etiquetas`,
+  `arcgis_organizar` y `arcgis_crear_layout` (plantilla `.pagx` del perfil con mapa principal, ubicación y detalle).
+  Todo se guarda en copias del `.aprx`.
+- `qgis_abrir_layout` abre el layout en el diseñador de QGIS para seguir editándolo a mano.
+- `qgis_crear_layout` acepta `marcos`: capas, encuadre, escala, CRS, recuadro de ubicación y color de fondo por mapa.
+- `qgis_cargar` convierte un Excel o CSV con columnas x/y en puntos; `qgis_estilo` permite el modo de mezcla
+  (`modo="multiplicar"` para sombreados sobre la geología); `qgis_proyecto` cambia el color de fondo (`accion="fondo"`).
+
 ### Mejoras
+- `web_descargar_imagen` guarda las tres bandas de la imagen en color verdadero (`visual`) de Sentinel-2.
 - Plantillas propias más completas: `qgis_crear_layout` acepta solo el nombre de una plantilla del perfil privado,
   filtra y ordena la leyenda con `leyenda`, llena el texto `sistema` y ajusta la escala y la grilla de la plantilla a
   la zona. Sin `capa_extension`, el layout usa la última vista pedida con `qgis_zoom`.

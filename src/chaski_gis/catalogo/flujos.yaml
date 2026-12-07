@@ -1,0 +1,266 @@
+# Flujos de trabajo que Chaski GIS sabe recomendar (chaski_recomendar). Cada paso nombra las herramientas de Chaski
+# que lo hacen; "fuentes" son ids de fuentes.yaml. Para sumar un flujo, agrega un bloque y abre un PR (las pruebas
+# revisan que las herramientas y las fuentes existan).
+flujos:
+  - id: mapa_ubicacion
+    titulo: Mapa de ubicación
+    palabras: [ubicacion, ubicación, localizacion, localización, donde, departamento, provincia, distrito, contexto, situacion]
+    para: Mostrar dónde está la zona de estudio (país, departamento, provincia) en un recuadro o lámina aparte
+    fuentes: [ign-idep, inei, natural-earth, openstreetmap]
+    pasos:
+      - {hacer: "Ubicar la zona y su bbox", herramientas: [web_geocodificar, datos_coordenadas]}
+      - {hacer: "Bajar límites (departamentos, provincias) y ríos o vías principales", herramientas: [web_buscar_fuentes, web_descargar_arcgis, web_osm]}
+      - {hacer: "Resaltar el departamento o distrito de estudio con otro color y el resto en gris claro", herramientas: [qgis_estilo, arcgis_estilo]}
+      - {hacer: "Layout con mapa general, recuadro de la zona (muestra) y grilla en grados", herramientas: [qgis_crear_layout, arcgis_crear_layout]}
+    mapa: {tipo: "Categorizado (zona de estudio y alrededores)", escala: "1:2 000 000 a 1:10 000 000 para el Perú", grilla: "grados (geográficas)", tamano: "A4 o recuadro dentro del A3"}
+    consejos:
+      - Usa grados en el mapa de ubicación y UTM en el mapa principal; di los dos sistemas en el membrete
+      - El recuadro rojo debe coincidir con la extensión del mapa principal (marco 'muestra' en la plantilla)
+    errores: ["Mapa de ubicación con demasiados nombres", "Recuadro que no coincide con el mapa principal"]
+
+  - id: mapa_geologico
+    titulo: Mapa geológico
+    palabras: [geologia, geología, geologico, geológico, litologia, litología, formaciones, unidades, ingemmet, estratigrafia, estratigrafía, rocas]
+    para: Mapa de unidades geológicas con fallas, estructuras y datos de campo
+    fuentes: [geocatmin, copernicus-dem, ign-idep]
+    pasos:
+      - {hacer: "Ubicar la zona", herramientas: [web_geocodificar]}
+      - {hacer: "Bajar la geología 50k (o 100k) integrada y las fallas de GEOCATMIN recortadas a la zona", herramientas: [web_explorar_arcgis, web_descargar_arcgis]}
+      - {hacer: "Bajar el DEM y sacar el sombreado para dar relieve", herramientas: [web_dem, raster_terreno]}
+      - {hacer: "Cargar tus estaciones de campo (Excel o GPS) como puntos", herramientas: [datos_tabla_a_puntos, datos_convertir, qgis_cargar]}
+      - {hacer: "Colorear por unidad (código o edad) y etiquetar con el símbolo de la unidad", herramientas: [qgis_estilo, qgis_etiquetas, arcgis_estilo, arcgis_etiquetas]}
+      - {hacer: "Sombreado en modo multiplicar debajo de la geología", herramientas: [qgis_estilo, arcgis_estilo]}
+      - {hacer: "Área por unidad para el informe y gráfico de barras", herramientas: [datos_estadisticas, datos_grafico]}
+      - {hacer: "Perfil geológico A-A' con las unidades que corta", herramientas: [raster_perfil]}
+      - {hacer: "Layout A3 con leyenda ordenada por edad, ubicación y membrete", herramientas: [qgis_crear_layout, arcgis_crear_layout, estilo_perfil]}
+    mapa: {tipo: "Categorizado por unidad geológica", escala: "1:25 000 a 1:100 000", colores: "tabla cronoestratigráfica (Cuaternario amarillos, Neógeno naranjas, Cretácico verdes, intrusivos rojos y rosados)", tamano: "A3"}
+    consejos:
+      - Ordena la leyenda de lo más joven (arriba) a lo más antiguo; intrusivos y volcánicos aparte
+      - Las fallas encima de todo, con línea discontinua si son inferidas
+      - Cita INGEMMET con el número de hoja y la escala original
+    errores: ["Leyenda en orden alfabético", "Colores al azar que no siguen la edad", "Mezclar 50k y 100k sin decirlo"]
+
+  - id: relieve_topografia
+    titulo: Mapa topográfico y de relieve
+    palabras: [topografia, topografía, relieve, curvas de nivel, altitud, hipsometrico, hipsométrico, dem, elevacion, elevación, cotas]
+    para: Relieve con curvas de nivel, sombreado y colores por altitud
+    fuentes: [copernicus-dem, opentopography, ign-idep]
+    pasos:
+      - {hacer: "Bajar el DEM de 30 m en UTM", herramientas: [web_dem]}
+      - {hacer: "Sombreado y pendiente", herramientas: [raster_terreno]}
+      - {hacer: "Curvas de nivel (cada 25, 50 o 100 m según la escala)", herramientas: [qgis_algoritmo, arcgis_herramienta], nota: "QGIS: gdal:contour; ArcGIS: Contour (Spatial Analyst)"}
+      - {hacer: "Colores hipsométricos por clases de altitud", herramientas: [raster_reclasificar, qgis_estilo, arcgis_estilo]}
+      - {hacer: "Layout con escala gráfica y grilla UTM", herramientas: [qgis_crear_layout, arcgis_crear_layout]}
+    mapa: {tipo: "Raster estirado o clasificado + curvas + sombreado", escala: "intervalo de curvas ~ escala/1000 x 0.5 (1:50 000 -> 25 m)", colores: "verdes en lo bajo, ocres, marrones y blancos en lo alto"}
+    consejos: ["Curvas maestras cada 5 curvas con etiqueta", "El sombreado va en multiplicar con 50-70 % de opacidad"]
+    errores: ["Curvas demasiado juntas para la escala", "Rampa arcoíris en altitud"]
+
+  - id: pendientes
+    titulo: Mapa de pendientes
+    palabras: [pendiente, pendientes, inclinacion, inclinación, talud, laderas, clases de pendiente]
+    para: Clasificar el terreno por pendiente (aptitud, estabilidad de taludes, vías, agricultura)
+    fuentes: [copernicus-dem, opentopography]
+    pasos:
+      - {hacer: "Bajar el DEM en UTM", herramientas: [web_dem]}
+      - {hacer: "Calcular la pendiente en grados o porcentaje", herramientas: [raster_terreno]}
+      - {hacer: "\"Reclasificar en clases estándar (0-5, 5-15, 15-25, 25-45, >45 grados)\"", herramientas: [raster_reclasificar]}
+      - {hacer: "Pendiente media por unidad geológica o por distrito", herramientas: [raster_estadisticas]}
+      - {hacer: "Simbología de verde (plano) a rojo (abrupto) y layout", herramientas: [qgis_estilo, qgis_crear_layout, arcgis_estilo, arcgis_crear_layout]}
+    mapa: {tipo: "Raster clasificado", colores: "secuencial verde-amarillo-naranja-rojo", escala: "según el DEM (30 m -> 1:50 000 o menor)"}
+    consejos: ["Un DEM de 30 m suaviza las pendientes fuertes; dilo en el informe", "Para obras usa LiDAR o un DEM de mayor detalle"]
+    errores: ["Calcular pendiente sobre un DEM en grados sin convertir", "Clases sin justificar"]
+
+  - id: cuenca
+    titulo: Cuenca hidrográfica y red de drenaje
+    palabras: [cuenca, microcuenca, subcuenca, drenaje, rios, ríos, quebradas, hidrologia, hidrología, morfometria, morfometría, hidrografica, hidrográfica, caudal]
+    para: Delimitar una cuenca desde un punto de salida, su red de drenaje y parámetros morfométricos
+    fuentes: [copernicus-dem, ana-snirh, senamhi, chirps]
+    pasos:
+      - {hacer: "Bajar el DEM en UTM con margen alrededor de la cuenca", herramientas: [web_dem]}
+      - {hacer: "Corregir depresiones y calcular dirección y acumulación de flujo", herramientas: [qgis_algoritmo, arcgis_herramienta], nota: "QGIS: grass:r.watershed o sagang:fillsinkswangliu; ArcGIS: Fill, Flow Direction, Flow Accumulation"}
+      - {hacer: "Delimitar la cuenca desde el punto de salida", herramientas: [datos_crear, qgis_algoritmo, arcgis_herramienta], nota: "QGIS: grass:r.water.outlet; ArcGIS: Snap Pour Point + Watershed"}
+      - {hacer: "Comparar con las cuencas oficiales de la ANA (Pfafstetter)", herramientas: [web_descargar_arcgis]}
+      - {hacer: "Área, perímetro y longitud de cauces para la morfometría", herramientas: [datos_geoproceso, datos_estadisticas]}
+      - {hacer: "Perfil longitudinal del río principal", herramientas: [raster_perfil]}
+    mapa: {tipo: "Cuenca + red de drenaje por orden de Strahler + relieve", colores: "azules por orden de río"}
+    consejos: ["Usa la ANA como referencia oficial y explica las diferencias", "Índice de compacidad y factor de forma salen de área y perímetro"]
+    errores: ["Punto de salida fuera del cauce (hay que ajustarlo al cauce)", "DEM sin margen que corta la cuenca"]
+
+  - id: susceptibilidad
+    titulo: Susceptibilidad a movimientos en masa (deslizamientos, huaicos)
+    palabras: [susceptibilidad, deslizamiento, deslizamientos, huaico, huaicos, movimientos en masa, remocion, remoción, peligro, riesgo, mcda, multicriterio, derrumbes]
+    para: Zonificar la susceptibilidad combinando factores (pendiente, litología, geomorfología, cobertura, lluvia, cercanía a fallas y ríos)
+    fuentes: [geocatmin, copernicus-dem, worldcover, chirps, cenepred-sigrid]
+    pasos:
+      - {hacer: "Revisar primero la susceptibilidad de INGEMMET y los peligros de CENEPRED para la zona", herramientas: [web_buscar_fuentes, web_descargar_arcgis]}
+      - {hacer: "Factores del relieve (pendiente, orientación)", herramientas: [web_dem, raster_terreno]}
+      - {hacer: "Litología, fallas y geomorfología", herramientas: [web_descargar_arcgis]}
+      - {hacer: "Cobertura del suelo y lluvia", herramientas: [web_cobertura, web_buscar_fuentes]}
+      - {hacer: "Distancia a fallas y ríos (buffers por rangos)", herramientas: [datos_geoproceso, qgis_algoritmo]}
+      - {hacer: "Reclasificar cada factor de 1 (bajo) a 5 (muy alto) y sumar con pesos (AHP o criterio experto)", herramientas: [raster_reclasificar, qgis_algoritmo, arcgis_herramienta], nota: "QGIS: native:rastercalc o gdal:rastercalculator; ArcGIS: Weighted Overlay o Raster Calculator"}
+      - {hacer: "Validar con el inventario de movimientos en masa de INGEMMET", herramientas: [web_descargar_arcgis, raster_estadisticas]}
+    mapa: {tipo: "Raster clasificado en 5 niveles", colores: "verde-amarillo-naranja-rojo-morado (muy baja a muy alta)"}
+    consejos: ["Justifica los pesos (AHP con razón de consistencia < 0.1)", "Valida con eventos reales; sin validación es solo una hipótesis"]
+    errores: ["Pesos sin justificar", "Mezclar resoluciones sin remuestrear", "Llamar riesgo a lo que es susceptibilidad"]
+
+  - id: inundacion
+    titulo: Zonas inundables
+    palabras: [inundacion, inundación, inundable, desborde, fluvial, crecida, nino, niño, llanura, riberas]
+    para: Identificar zonas bajas cercanas a ríos con posibilidad de inundarse
+    fuentes: [geocatmin, copernicus-dem, ana-snirh, cenepred-sigrid, sentinel-2]
+    pasos:
+      - {hacer: "Bajar susceptibilidad a inundación (INGEMMET) y peligros (CENEPRED)", herramientas: [web_descargar_arcgis]}
+      - {hacer: "Altura sobre el cauce más cercano (HAND) o reclasificar cotas bajas cerca del río", herramientas: [web_dem, qgis_algoritmo, raster_reclasificar]}
+      - {hacer: "Agua en imágenes de una crecida (MNDWI) para comparar", herramientas: [web_buscar_imagenes, web_descargar_imagen, raster_indice]}
+      - {hacer: "Viviendas y vías en la zona inundable", herramientas: [web_osm, datos_geoproceso]}
+    mapa: {tipo: "Clases de altura sobre el cauce + agua observada", colores: "azules de oscuro (más bajo) a claro"}
+    consejos: ["El MNDWI de una fecha de crecida es evidencia real", "Para cálculos hidráulicos se necesita HEC-RAS; esto es un primer filtro"]
+    errores: ["Usar un DEM de 30 m para decisiones de obra"]
+
+  - id: vegetacion_ndvi
+    titulo: Vegetación y cobertura con imágenes (NDVI y otros índices)
+    palabras: [ndvi, vegetacion, vegetación, cobertura, bosque, cultivos, agricultura, indice, índice, espectral, sentinel, landsat, verde]
+    para: Medir el estado de la vegetación o la cobertura con índices espectrales
+    fuentes: [sentinel-2, worldcover, planetary-computer]
+    pasos:
+      - {hacer: "Buscar escenas de la zona con pocas nubes", herramientas: [web_buscar_imagenes]}
+      - {hacer: "Bajar solo las bandas que pide el índice (red, nir, swir16...)", herramientas: [web_descargar_imagen]}
+      - {hacer: "Calcular el índice (NDVI, SAVI en zonas áridas, NDMI para humedad)", herramientas: [raster_indice]}
+      - {hacer: "Clasificar y medir el área por clase", herramientas: [raster_reclasificar]}
+      - {hacer: "Comparar con la cobertura ESA WorldCover", herramientas: [web_cobertura]}
+      - {hacer: "Valor medio por parcela o distrito", herramientas: [raster_estadisticas]}
+    mapa: {tipo: "Raster continuo o clasificado", colores: "marrón-amarillo-verde (RdYlGn)"}
+    consejos: ["En la costa y sierra árida usa SAVI", "Compara fechas de la misma temporada"]
+    errores: ["Comparar una escena de lluvias con otra de estiaje", "Nubes sin enmascarar"]
+
+  - id: cambio_cobertura
+    titulo: Cambio de cobertura entre dos fechas
+    palabras: [cambio, cambios, deforestacion, deforestación, perdida, pérdida, ganancia, evolucion, evolución, multitemporal, antes y despues, después, crecimiento urbano, expansion]
+    para: Ver qué cambió entre dos fechas (pérdida de vegetación, expansión minera o urbana)
+    fuentes: [sentinel-2, planetary-computer, usgs-earthexplorer, worldcover]
+    pasos:
+      - {hacer: "Dos escenas de la misma temporada y con pocas nubes", herramientas: [web_buscar_imagenes, web_descargar_imagen]}
+      - {hacer: "El mismo índice en las dos fechas", herramientas: [raster_indice]}
+      - {hacer: "Diferencia de índices y umbral de cambio", herramientas: [qgis_algoritmo, arcgis_herramienta], nota: "QGIS: native:rastercalc; ArcGIS: Minus + Reclassify"}
+      - {hacer: "Área de pérdida y de ganancia", herramientas: [raster_reclasificar]}
+      - {hacer: "Mapa con las dos fechas lado a lado y el cambio", herramientas: [qgis_crear_layout, arcgis_crear_layout]}
+    mapa: {tipo: "Mapa de cambio (pérdida en rojo, ganancia en verde, sin cambio en gris)"}
+    consejos: ["Para años antes de 2015 usa Landsat (Planetary Computer o EarthExplorer)"]
+    errores: ["Fechas de temporadas distintas", "Sensores distintos sin homogeneizar"]
+
+  - id: alteracion_hidrotermal
+    titulo: Alteración hidrotermal y prospección con imágenes
+    palabras: [alteracion, alteración, hidrotermal, prospeccion, prospección, exploracion, exploración, oxidos, óxidos, arcillas, gossan, pórfido, porfido, mineralizacion, mineralización, aster]
+    para: Resaltar óxidos de hierro y arcillas con razones de bandas como guía de exploración
+    fuentes: [sentinel-2, nasa-earthdata, geocatmin]
+    pasos:
+      - {hacer: "Escena seca y sin nubes de la zona", herramientas: [web_buscar_imagenes, web_descargar_imagen]}
+      - {hacer: "Razones de bandas (óxidos de hierro, arcillas, ferrosos)", herramientas: [raster_indice]}
+      - {hacer: "Enmascarar vegetación (NDVI alto) y agua", herramientas: [raster_indice, raster_reclasificar]}
+      - {hacer: "Umbral de anomalías (percentil 95-98)", herramientas: [raster_reclasificar]}
+      - {hacer: "Cruzar con geología, fallas, catastro minero y geoquímica de INGEMMET", herramientas: [web_descargar_arcgis, raster_estadisticas]}
+    mapa: {tipo: "Anomalías sobre sombreado y geología simplificada", colores: "rojos (óxidos), azules o magentas (arcillas)"}
+    consejos: ["ASTER (SWIR de 6 bandas) separa mejor los minerales de arcilla que Sentinel-2", "Son guías: siempre hay que verificar en campo"]
+    errores: ["Llamar mineralización a una anomalía espectral"]
+
+  - id: catastro_minero
+    titulo: Catastro minero y restricciones
+    palabras: [catastro, concesion, concesión, concesiones, minero, mineria, minería, derecho minero, petitorio, titular, area restringida, anp]
+    para: Ver concesiones de una zona, su titular y si se cruzan con áreas restringidas
+    fuentes: [geocatmin, geoservidor-minam, inei]
+    pasos:
+      - {hacer: "Bajar las concesiones mineras de la zona", herramientas: [web_explorar_arcgis, web_descargar_arcgis]}
+      - {hacer: "Bajar áreas naturales protegidas, zonas arqueológicas y comunidades (si están disponibles)", herramientas: [web_buscar_fuentes, web_descargar_arcgis]}
+      - {hacer: "Superposición entre concesiones y restricciones", herramientas: [datos_geoproceso]}
+      - {hacer: "Área por titular o por estado", herramientas: [datos_estadisticas, datos_grafico]}
+      - {hacer: "Vértices de una concesión en UTM (o crearla desde sus vértices)", herramientas: [datos_crear, datos_coordenadas]}
+    mapa: {tipo: "Polígonos por titular o estado", colores: "categóricos suaves con borde marcado"}
+    consejos: ["Las concesiones en el Perú se expresan en UTM WGS84 de su zona", "Indica la fecha de descarga del catastro (cambia seguido)"]
+    errores: ["Catastro desactualizado"]
+
+  - id: estaciones_campo
+    titulo: Datos de campo (Excel, GPS, Avenza, KML)
+    palabras: [campo, estaciones, muestras, gps, avenza, kml, kmz, gpx, puntos, muestreo, salida de campo, libreta, google earth]
+    para: Pasar tus datos de campo a capas, revisarlos y mapearlos
+    fuentes: []
+    pasos:
+      - {hacer: "Leer el Excel o CSV y revisar columnas de coordenadas", herramientas: [datos_leer]}
+      - {hacer: "Convertir a puntos (UTM o grados) o leer KML/KMZ/GPX del GPS o Google Earth", herramientas: [datos_tabla_a_puntos, datos_convertir, datos_coordenadas]}
+      - {hacer: "Medir coordenadas y unir con la geología (unidad de cada estación)", herramientas: [datos_geoproceso]}
+      - {hacer: "Exportar para el GPS o Google Earth (KMZ, GPX) o AutoCAD (DXF)", herramientas: [datos_convertir]}
+      - {hacer: "Mapa de estaciones con etiquetas y perfil por las estaciones", herramientas: [qgis_cargar, qgis_etiquetas, raster_perfil]}
+    mapa: {tipo: "Puntos con símbolo por tipo de muestra", colores: "rojo para estaciones, formas distintas por tipo"}
+    consejos: ["Guarda siempre el CRS en el Excel (columna o nombre de hoja)", "Revisa puntos con coordenadas cambiadas (este por norte)"]
+    errores: ["Mezclar zonas UTM 17, 18 y 19 en una misma tabla"]
+
+  - id: perfil_geologico
+    titulo: Perfil topográfico y geológico
+    palabras: [perfil, seccion, sección, corte, transversal, longitudinal, a-a, a a]
+    para: Perfil del terreno entre dos o más puntos con las unidades geológicas que corta
+    fuentes: [copernicus-dem, geocatmin]
+    pasos:
+      - {hacer: "DEM y geología de la zona", herramientas: [web_dem, web_descargar_arcgis]}
+      - {hacer: "Puntos A y A' (o una línea dibujada)", herramientas: [datos_coordenadas, datos_crear]}
+      - {hacer: "Perfil con la geología debajo y tabla de tramos", herramientas: [raster_perfil]}
+      - {hacer: "Línea del perfil en el mapa principal con A y A'", herramientas: [qgis_cargar, qgis_etiquetas]}
+    mapa: {tipo: "Gráfico distancia-cota con exageración vertical indicada"}
+    consejos: ["Indica la exageración vertical", "Para buzamientos usa exageración 1 (sin exagerar)"]
+    errores: ["Perfil sin escala vertical"]
+
+  - id: mapa_censal
+    titulo: Mapa temático con datos censales o estadísticos
+    palabras: [poblacion, población, censo, inei, densidad, pobreza, coropletas, choropleth, distritos, indicadores, estadistica, estadística, viviendas]
+    para: Mapa de distritos o provincias coloreados por un indicador (población, densidad, servicios)
+    fuentes: [inei, ign-idep, geogpsperu]
+    pasos:
+      - {hacer: "Bajar límites distritales y la tabla del indicador (con ubigeo)", herramientas: [web_buscar_fuentes, web_descargar_arcgis, datos_leer]}
+      - {hacer: "Comparar claves (ubigeo) antes de unir", herramientas: [datos_comparar_claves]}
+      - {hacer: "Unir la tabla a los distritos", herramientas: [datos_unir]}
+      - {hacer: "Normalizar (por km² o por cada 1000 habitantes) y medir áreas", herramientas: [datos_geoproceso, qgis_actualizar_campo]}
+      - {hacer: "Graduado con 5 clases (cortes naturales) y leyenda clara", herramientas: [qgis_estilo, arcgis_estilo]}
+    mapa: {tipo: "Coropletas graduadas", colores: "secuencial de un solo tono"}
+    consejos: ["Nunca pintes valores absolutos en coropletas; usa tasas o densidades", "El ubigeo es texto de 6 dígitos (con el cero adelante)"]
+    errores: ["Unir con ubigeo numérico y perder ceros", "Rampa arcoíris"]
+
+  - id: accesibilidad
+    titulo: Vías y accesibilidad
+    palabras: [vias, vías, accesibilidad, acceso, carreteras, caminos, red vial, distancia, tiempo, rutas, transporte]
+    para: Red vial de la zona y distancias desde pueblos o hacia un proyecto
+    fuentes: [openstreetmap, ign-idep]
+    pasos:
+      - {hacer: "Vías y poblados de OpenStreetMap o del IGN", herramientas: [web_osm, web_descargar_arcgis]}
+      - {hacer: "Filtrar por tipo de vía y medir longitudes", herramientas: [qgis_algoritmo, datos_geoproceso, datos_estadisticas]}
+      - {hacer: "Áreas a 1, 5 y 10 km de las vías o pueblos", herramientas: [datos_geoproceso]}
+      - {hacer: "Rutas más cortas o áreas de servicio (red)", herramientas: [qgis_algoritmo, arcgis_herramienta], nota: "QGIS: native:shortestpathpointtopoint, native:serviceareafrompoint; ArcGIS: Network Analyst"}
+    mapa: {tipo: "Líneas por jerarquía vial", colores: "rojo y naranja para principales, gris para secundarias"}
+    consejos: ["OSM puede estar incompleto en zonas rurales; compara con el IGN"]
+    errores: []
+
+  - id: linea_base_ambiental
+    titulo: Línea base ambiental y área de influencia
+    palabras: [linea base, línea base, ambiental, eia, impacto, area de influencia, área de influencia, componentes, biologico, biológico, social]
+    para: Mapas de línea base (geología, suelos, agua, cobertura, social) y áreas de influencia de un proyecto
+    fuentes: [geoservidor-minam, ana-snirh, worldcover, geocatmin, inei, senamhi]
+    pasos:
+      - {hacer: "Polígono del proyecto (desde coordenadas o archivo)", herramientas: [datos_crear, datos_leer]}
+      - {hacer: "Áreas de influencia directa e indirecta (buffers)", herramientas: [datos_geoproceso]}
+      - {hacer: "Componentes por tema recortados al área de influencia", herramientas: [web_descargar_arcgis, web_cobertura, datos_geoproceso]}
+      - {hacer: "Cuadros de área por componente para el informe", herramientas: [datos_estadisticas, datos_grafico]}
+      - {hacer: "Una lámina por componente con la misma plantilla", herramientas: [qgis_crear_layout, arcgis_crear_layout]}
+    mapa: {tipo: "Serie de mapas con la misma plantilla y escala"}
+    consejos: ["Usa la misma extensión y escala en toda la serie", "Cita fuente y fecha en cada lámina"]
+    errores: ["Escalas distintas en láminas de un mismo informe"]
+
+  - id: geoquimica
+    titulo: Geoquímica e interpolación de muestras
+    palabras: [geoquimica, geoquímica, muestras, leyes, ppm, interpolacion, interpolación, idw, kriging, anomalias, anomalías, sedimentos, suelos]
+    para: Mapas de concentración (Cu, Au, As...) a partir de muestras puntuales
+    fuentes: [geocatmin]
+    pasos:
+      - {hacer: "Muestras a puntos y estadísticas por elemento (percentiles)", herramientas: [datos_tabla_a_puntos, datos_estadisticas, datos_grafico]}
+      - {hacer: "Umbral de anomalía (media + 2 desviaciones o percentil 95) o símbolos graduados", herramientas: [qgis_estilo, arcgis_estilo]}
+      - {hacer: "Interpolar solo si las muestras cubren bien la zona", herramientas: [qgis_algoritmo, arcgis_herramienta], nota: "QGIS: qgis:idwinterpolation; ArcGIS: IDW o Kriging"}
+      - {hacer: "Promedio por unidad geológica", herramientas: [datos_geoproceso, datos_estadisticas]}
+    mapa: {tipo: "Símbolos graduados (preferido) o superficie interpolada con los puntos encima"}
+    consejos: ["Usa escala logarítmica para leyes", "Interpolar sedimentos de quebrada no tiene sentido; usa las cuencas"]
+    errores: ["Interpolar más allá de las muestras"]

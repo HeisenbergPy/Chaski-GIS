@@ -1,7 +1,10 @@
 """Servidor MCP de Chaski GIS by AndeanX.
 
 Herramientas agrupadas por prefijo:
-  datos_*   tus archivos (SHP, GPKG, GDB, Excel, CSV, TIF): explorar, leer, comparar, unir, actualizar
+  chaski_*  asesor y estado: recomendaciones paso a paso, ideas de proyectos, consejos de cartografía, diagnóstico
+  datos_*   tus archivos (SHP, GPKG, GDB, KML, GPX, Excel, CSV): explorar, leer, unir, geoprocesos, convertir, coordenadas,
+            estadísticas y gráficos
+  raster_*  rasters sin abrir programas: terreno, índices espectrales, recorte, reclasificación, zonas y perfiles
   web_*     datos de internet: catálogo, servicios del Perú (INGEMMET, IGN, ANA...), Sentinel-2, DEM, OSM, descargas
   qgis_*    QGIS abierto, en vivo (requiere el complemento Chaski GIS activo)
   arcgis_*  ArcGIS Pro (arcpy.mp) y ArcMap 10.x (arcpy.mapping): geoprocesamiento, proyectos .aprx/.mxd y layouts,
@@ -19,7 +22,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import Icon
 
-from . import CREDITO, __version__, locales, puentes, web
+from . import CREDITO, __version__, analisis, asesor, locales, puentes, raster, web
 from .config import carpeta_descargas, conexion_qgis, perfil_estilo
 from .nucleo import ARCHIVO_LOG, carpetas_permitidas, registrador
 
@@ -29,7 +32,11 @@ datos_comparar_claves; para datos que no tiene el usuario, busca primero con web
 (fuente, resolución, fecha, licencia) antes de descargar; cita la fuente (cada descarga deja un *_fuente.txt).
 Las zonas (bbox) van en grados: [oeste, sur, este, norte]. Para el Perú, UTM 17S = EPSG:32717, 18S = 32718, 19S = 32719.
 Después de cambiar algo en QGIS, usa qgis_ver_mapa para revisar el resultado. Las herramientas arcgis_* sirven para
-ArcGIS Pro y ArcMap 10.x (parámetro programa; un .mxd siempre va a ArcMap)."""
+ArcGIS Pro y ArcMap 10.x (parámetro programa; un .mxd siempre va a ArcMap).
+Si el usuario no sabe por dónde empezar, pide ideas o una recomendación: chaski_recomendar (paso a paso), chaski_ideas
+(proyectos) y chaski_consejo (clases, colores, escala, proyección, formatos). Ofrece opciones y recomienda una.
+Sin QGIS ni ArcGIS abiertos también se puede trabajar: datos_* (geoprocesos, formatos, coordenadas, gráficos) y
+raster_* (pendiente, índices, perfiles, estadísticas)."""
 
 
 def _icono() -> list[Icon]:
@@ -147,6 +154,42 @@ def estilo_perfil() -> dict:
     return {"perfil": str(p), "archivos": out}
 
 
+# ================================================================================================== asesor
+def _nombres_herramientas() -> list[str]:
+    try:
+        return sorted(t.name for t in mcp._tool_manager.list_tools())
+    except Exception:  # noqa: BLE001
+        return []
+
+
+@herramienta("Qué puede hacer Chaski GIS", "lee")
+def chaski_capacidades() -> dict:
+    """Todo lo que puede hacer Chaski GIS, por grupo, lo que todavía no hace y por dónde empezar."""
+    return asesor.capacidades(_nombres_herramientas())
+
+
+@herramienta("Recomendar cómo hacerlo", "lee")
+def chaski_recomendar(objetivo: str, programa: str | None = None, datos: list[str] | None = None, maximo: int = 2) -> dict:
+    """Arma el paso a paso para lo que quieres lograr, dicho con tus palabras (p. ej. 'mapa de pendientes de mi
+    microcuenca', 'ver si hay alteración hidrotermal', 'cuenca del río Rímac'): fuentes de datos, herramientas de
+    Chaski en cada paso, cómo hacer el mapa (tipo, colores, escala) y errores a evitar. programa = QGIS o ArcGIS."""
+    return asesor.recomendar(objetivo, programa, datos, maximo)
+
+
+@herramienta("Ideas de proyectos", "lee")
+def chaski_ideas(tema: str | None = None, nivel: str | None = None, maximo: int = 8) -> dict:
+    """Ideas de proyectos, tesis o servicios con su pregunta y producto (temas: geologia, mineria, hidrologia,
+    riesgos, ambiente, urbano, agricultura, general; nivel: basico, intermedio, avanzado)."""
+    return asesor.ideas(tema, nivel, maximo)
+
+
+@herramienta("Consejo de cartografía", "lee")
+def chaski_consejo(tema: str | None = None) -> dict:
+    """Ayuda a decidir: clasificacion, colores, proyeccion, escala, layout, leyenda, dem, imagenes, normalizacion,
+    interpolacion, calidad o entrega. Sin tema, lista los disponibles."""
+    return asesor.consejo(tema)
+
+
 # ================================================================================================== datos locales
 @herramienta("Explorar carpeta de datos", "lee")
 def datos_explorar(carpeta: str, recursivo: bool = True, maximo: int = 400) -> dict:
@@ -261,7 +304,163 @@ def datos_reproyectar(ruta: str, crs: str, salida: str | None = None, capa: str 
     return locales.reproyectar(ruta, crs, salida, capa)
 
 
+@herramienta("Geoprocesar capas", "crea")
+def datos_geoproceso(
+    operacion: str,
+    ruta: str,
+    otra: str | None = None,
+    distancia: float | None = None,
+    campo: str | None = None,
+    bbox: list[float] | None = None,
+    tolerancia: float | None = None,
+    disolver: bool = False,
+    capa: str | None = None,
+    capa_otra: str | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Geoprocesos sin abrir QGIS ni ArcGIS: buffer (distancia en m), recortar (con otra capa o bbox), intersectar,
+    diferencia, unir_espacial, contar_en (p. ej. muestras por polígono), disolver (por campo), medir (área en ha,
+    longitud, coordenadas UTM), centroides, simplificar o envolvente. Guarda un archivo nuevo."""
+    return analisis.geoproceso(operacion, ruta, otra, distancia, campo, bbox, tolerancia, disolver, capa, capa_otra, salida)
+
+
+@herramienta("Crear capa desde coordenadas", "crea")
+def datos_crear(
+    geometria: str, coordenadas: list, crs: str = "EPSG:4326", atributos: list[dict] | dict | None = None, salida: str | None = None
+) -> dict:
+    """Crea puntos, una línea o un polígono desde coordenadas (p. ej. los vértices UTM de una concesión, el punto de
+    salida de una cuenca o la línea de un perfil). Para varios polígonos, una lista de listas de vértices."""
+    return analisis.crear(geometria, coordenadas, crs, atributos, salida)
+
+
+@herramienta("Convertir formato", "crea")
+def datos_convertir(ruta: str, formato: str, salida: str | None = None, capa: str | None = None) -> dict:
+    """Convierte una capa: shp, gpkg, geojson, kml o kmz (Google Earth), gpx (GPS), dxf (AutoCAD), csv o xlsx (con
+    coordenadas). Lee también KMZ y KML con carpetas, y GPX de GPS o Avenza."""
+    return analisis.convertir(ruta, formato, salida, capa)
+
+
+@herramienta("Convertir coordenadas", "lee")
+def datos_coordenadas(puntos: list, de_crs: str = "EPSG:4326", a_crs: str | None = None) -> dict:
+    """Convierte coordenadas entre grados decimales, grados-minutos-segundos y UTM (o el sistema que pidas). puntos:
+    [[este, norte], ...] o [[lon, lat], ...], o textos como '12°03'45"S 77°02'30"W' o '-12.06, -77.04' (lat, lon)."""
+    return analisis.coordenadas(puntos, de_crs, a_crs)
+
+
+@herramienta("Estadísticas de una tabla o capa", "lee")
+def datos_estadisticas(
+    ruta: str,
+    campos: list[str] | None = None,
+    por: str | None = None,
+    capa: str | None = None,
+    hoja: str | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Resumen numérico y, con 'por', totales por grupo (en polígonos: área en ha y %; en líneas: km). Con salida,
+    guarda la tabla (xlsx o csv) para el informe."""
+    return analisis.estadisticas(ruta, campos, por, capa, hoja, salida)
+
+
+@herramienta("Gráfico para informe", "crea")
+def datos_grafico(
+    ruta: str,
+    tipo: str = "barras",
+    x: str | None = None,
+    y: str | None = None,
+    por: str | None = None,
+    titulo: str | None = None,
+    salida: str | None = None,
+    capa: str | None = None,
+    hoja: str | None = None,
+) -> dict:
+    """Gráfico PNG (barras, barras_h, torta, histograma, dispersion, linea o caja) desde una tabla o capa. Ej.: área
+    por unidad geológica: tipo='barras_h', por='UNIDAD', y='area_ha'."""
+    return analisis.grafico(ruta, tipo, x, y, por, titulo, salida, capa, hoja)
+
+
+# ================================================================================================== raster
+@herramienta("Terreno desde el DEM", "crea")
+def raster_terreno(
+    dem: str,
+    productos: list[str] | None = None,
+    z_factor: float = 1.0,
+    azimut: float = 315.0,
+    altura: float = 45.0,
+    carpeta: str | None = None,
+) -> dict:
+    """Pendiente (grados), pendiente_pct, orientacion, sombreado y rugosidad desde un DEM, sin abrir programas."""
+    return raster.terreno(dem, productos, z_factor, azimut, altura, carpeta)
+
+
+@herramienta("Índice espectral", "crea")
+def raster_indice(
+    indice: str, bandas: dict[str, str] | None = None, ruta: str | None = None, orden: list[str] | None = None, salida: str | None = None
+) -> dict:
+    """NDVI, NDWI, MNDWI, NDBI, NDMI, NBR, SAVI, EVI, BSI y razones para geología (oxidos_hierro, arcillas, ferrosos).
+    bandas = {'red': ruta, 'nir': ruta, ...} (como las baja web_descargar_imagen) o ruta multibanda + orden."""
+    return raster.indice(indice, bandas, ruta, orden, salida)
+
+
+@herramienta("Recortar o reproyectar raster", "crea")
+def raster_recortar(
+    ruta: str,
+    bbox: list[float] | None = None,
+    capa_corte: str | None = None,
+    crs_salida: str | None = None,
+    resolucion: float | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Recorta un raster con un bbox en grados o una capa de polígonos y, si se pide, lo reproyecta (p. ej. a
+    EPSG:32718) o cambia su resolución."""
+    return raster.recortar(ruta, bbox, capa_corte, crs_salida, resolucion, salida)
+
+
+@herramienta("Reclasificar raster", "crea")
+def raster_reclasificar(
+    ruta: str,
+    limites: list[float] | None = None,
+    metodo: str = "naturales",
+    clases: int = 5,
+    etiquetas: list[str] | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Clases 1..n con cortes propios (p. ej. pendientes [0, 5, 15, 25, 45, 90]) o por método (naturales, cuantiles,
+    iguales). Devuelve hectáreas y porcentaje de cada clase."""
+    return raster.reclasificar(ruta, limites, metodo, clases, etiquetas, salida)
+
+
+@herramienta("Estadísticas de raster por zonas", "crea")
+def raster_estadisticas(ruta: str, zonas: str | None = None, campo: str | None = None, banda: int = 1, salida: str | None = None) -> dict:
+    """Estadísticas del raster completo (con histograma) o por polígono (media, mín, máx, desviación), p. ej.
+    pendiente media por unidad geológica o NDVI medio por parcela."""
+    return raster.estadisticas(ruta, zonas, campo, banda, salida)
+
+
+@herramienta("Perfil topográfico y geológico", "crea")
+def raster_perfil(
+    dem: str,
+    puntos: list[list[float]] | None = None,
+    crs: str = "EPSG:4326",
+    ruta_linea: str | None = None,
+    muestras: int = 400,
+    geologia: str | None = None,
+    campo_geologia: str | None = None,
+    exageracion: float | None = None,
+    titulo: str | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Perfil A-A' entre puntos (en crs) o a lo largo de una línea: CSV y gráfico PNG. Con una capa de geología y su
+    campo, colorea debajo del perfil la unidad que corta en cada tramo y lista los tramos."""
+    return raster.perfil(dem, puntos, crs, ruta_linea, muestras, geologia, campo_geologia, exageracion, titulo, salida)
+
+
 # ================================================================================================== web
+@herramienta("Ubicar un lugar", "lee_web")
+def web_geocodificar(lugar: str, pais: str | None = "pe", limite: int = 5) -> dict:
+    """Ubica un lugar por su nombre (distrito, ciudad, río, cerro, mina) y da su bbox en grados y la zona UTM sugerida."""
+    return web.geocodificar(lugar, pais, limite)
+
+
 @herramienta("Buscar fuentes de datos", "lee")
 def web_buscar_fuentes(tema: str | None = None, region: str | None = None) -> dict:
     """Catálogo de fuentes de datos (Perú y mundo) por tema: geología, ríos, cuencas, DEM, lluvia, imágenes, riesgo..."""
@@ -373,7 +572,8 @@ def qgis_cargar(
     crs: str | None = None,
     grupo: str | None = None,
 ) -> dict:
-    """Carga un archivo en QGIS: SHP, GPKG/GDB (capa), TIF, Excel (hoja), CSV (con x/y para puntos), KML, GeoJSON..."""
+    """Carga un archivo en QGIS: SHP, GPKG/GDB (capa), TIF, Excel (hoja), CSV o Excel con x/y (puntos; crs de esas
+    coordenadas, p. ej. EPSG:32718), KML, GeoJSON..."""
     return puentes.qgis("cargar_capa", ruta=ruta, nombre=nombre, capa=capa, hoja=hoja, x=x, y=y, crs=crs, grupo=grupo)
 
 
@@ -463,10 +663,12 @@ def qgis_estilo(
     invertir: bool = False,
     archivo_estilo: str | None = None,
     forma: str | None = None,
+    modo: str | None = None,
 ) -> dict:
     """Simbología: tipo = simple, categorizado, graduado, raster_color, sombreado o archivo (.qml/.sld).
-    rampa = nombre de rampa de QGIS (Spectral, Viridis, RdYlGn, Blues...); colores = {valor: '#hex'} para categorías.
-    En puntos: grosor = tamaño en mm y forma = circulo, cuadrado, rombo, triangulo, estrella o cruz."""
+    rampa = nombre de rampa de QGIS (Spectral, Viridis, RdYlGn, Blues...); colores = {valor: '#hex'} para categorías,
+    y la leyenda sigue ese orden. En puntos: grosor = tamaño en mm y forma = circulo, cuadrado, rombo, triangulo,
+    estrella o cruz. modo = multiplicar (un sombreado sobre la geología), pantalla, superponer o normal."""
     return puentes.qgis(
         "estilo",
         capa=capa,
@@ -484,6 +686,7 @@ def qgis_estilo(
         invertir=invertir,
         archivo_estilo=archivo_estilo,
         forma=forma,
+        modo=modo,
     )
 
 
@@ -560,10 +763,15 @@ def qgis_crear_layout(
     leyenda: list[str] | None = None,
     grilla: bool = True,
     escala: float | None = None,
+    marcos: dict[str, dict] | None = None,
 ) -> dict:
     """Crea un layout con mapa, título, leyenda, escala, norte y grilla. Con 'plantilla' (.qpt) usa tu diseño propio:
     una ruta o solo el nombre de una plantilla del perfil privado (CHASKI_PERFIL), por ejemplo 'mi_a4_vertical'.
-    leyenda = capas que van en la leyenda, en ese orden."""
+    leyenda = capas que van en la leyenda, en ese orden.
+    marcos (con plantilla): mapas secundarios por su id, p. ej. {"ubicacion": {"capas": ["Departamentos"],
+    "capa": "Departamentos", "crs": "EPSG:4326", "muestra": "mapa"}, "detalle": {"capas": ["Imagen"], "bbox": [...],
+    "escala": 30000}}. capas = las que se ven en ese mapa; muestra = dibuja como recuadro el encuadre de otro mapa;
+    fondo = color de fondo del mapa (p. ej. '#bfe3f5' para el mar)."""
     plantilla = _plantilla(plantilla, ".qpt")
     return puentes.qgis(
         "crear_layout",
@@ -579,6 +787,7 @@ def qgis_crear_layout(
         leyenda=leyenda,
         grilla=grilla,
         escala=escala,
+        marcos=marcos,
     )
 
 
@@ -595,11 +804,18 @@ def qgis_ver_layout(nombre: str, dpi: int = 60) -> Image:
     return Image(path=r["guardado"])
 
 
+@herramienta("QGIS: abrir layout en el diseñador", "lee")
+def qgis_abrir_layout(nombre: str) -> dict:
+    """Abre el layout en el diseñador de QGIS, para verlo y seguir editándolo a mano."""
+    return puentes.qgis("abrir_layout", nombre=nombre)
+
+
 @herramienta("QGIS: guardar o abrir proyecto", "cambia")
-def qgis_proyecto(accion: str, ruta: str | None = None, forzar: bool = False, crs: str | None = None) -> dict:
-    """accion = guardar_como (copia nueva), guardar (sobre el actual, solo con forzar=True), abrir (otro proyecto)
-    o crs (cambia el sistema de coordenadas del proyecto, p. ej. crs='EPSG:32718' para UTM 18 Sur)."""
-    return puentes.qgis("proyecto_archivo", accion=accion, ruta=ruta, forzar=forzar, crs=crs)
+def qgis_proyecto(accion: str, ruta: str | None = None, forzar: bool = False, crs: str | None = None, color: str | None = None) -> dict:
+    """accion = guardar_como (copia nueva), guardar (sobre el actual, solo con forzar=True), abrir (otro proyecto),
+    crs (cambia el sistema de coordenadas del proyecto, p. ej. crs='EPSG:32718' para UTM 18 Sur)
+    o fondo (color de fondo del mapa, p. ej. color='#bfe3f5' para que el mar se vea celeste)."""
+    return puentes.qgis("proyecto_archivo", accion=accion, ruta=ruta, forzar=forzar, crs=crs, color=color)
 
 
 @herramienta("QGIS: código PyQGIS", "cambia")
@@ -693,6 +909,140 @@ def arcgis_ver_layout(aprx: str, layout: str | None = None, programa: str | None
     return Image(path=r["guardado"])
 
 
+@herramienta("ArcGIS Pro: crear proyecto", "crea")
+def arcgis_crear_proyecto(
+    ruta: str, mapa: str = "Mapa", crs: str | None = None, plantilla: str | None = None, fondo: str | None = None
+) -> dict:
+    """Crea un proyecto .aprx nuevo con un mapa vacío (sin mapa base), por ejemplo en crs='EPSG:32718'.
+    plantilla: un .aprx propio para partir de él (por defecto, el proyecto en blanco de ArcGIS Pro);
+    fondo: color de fondo del mapa (p. ej. '#bfe3f5' para que el mar se vea celeste)."""
+    return puentes.arcgis("crear_proyecto", timeout=300, ruta=ruta, mapa=mapa, crs=crs, plantilla=plantilla, fondo=fondo, programa="pro")
+
+
+@herramienta("ArcGIS Pro: simbología (copia)", "crea")
+def arcgis_estilo(
+    aprx: str,
+    capa: str,
+    tipo: str = "simple",
+    campo: str | None = None,
+    colores: dict[str, str] | None = None,
+    color: str | None = None,
+    color_borde: str | None = None,
+    grosor: float | None = None,
+    transparencia: int | None = None,
+    archivo_estilo: str | None = None,
+    rampa: str | None = None,
+    modo: str | None = None,
+    forma: str | None = None,
+    mapa: str | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Simbología de una capa de un .aprx; guarda una COPIA. tipo = simple, valores_unicos (con campo y
+    colores = {valor: '#hex'}), estirado (raster, con rampa) o archivo (.lyrx propio, en archivo_estilo o por su
+    nombre en el perfil). grosor en mm; transparencia 0 a 100; modo = 'multiplicar' (sombreados sobre la geología);
+    forma de puntos: circulo, cuadrado, rombo, triangulo, estrella o cruz."""
+    archivo_estilo = _plantilla(archivo_estilo, ".lyrx")
+    return puentes.arcgis(
+        "estilo",
+        aprx=aprx,
+        capa=capa,
+        tipo=tipo,
+        campo=campo,
+        colores=colores,
+        color=color,
+        color_borde=color_borde,
+        grosor=grosor,
+        transparencia=transparencia,
+        archivo_estilo=archivo_estilo,
+        rampa=rampa,
+        modo=modo,
+        forma=forma,
+        mapa=mapa,
+        salida=salida,
+        programa="pro",
+    )
+
+
+@herramienta("ArcGIS Pro: etiquetas (copia)", "crea")
+def arcgis_etiquetas(
+    aprx: str,
+    capa: str,
+    campo: str,
+    tamano: float = 9,
+    color: str = "#222222",
+    letra: str | None = None,
+    negrita: bool = False,
+    halo: bool = True,
+    activar: bool = True,
+    mapa: str | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Etiquetas de una capa de un .aprx con un campo, en la letra y tamaño pedidos; guarda una COPIA."""
+    return puentes.arcgis(
+        "etiquetas",
+        aprx=aprx,
+        capa=capa,
+        campo=campo,
+        tamano=tamano,
+        color=color,
+        letra=letra,
+        negrita=negrita,
+        halo=halo,
+        activar=activar,
+        mapa=mapa,
+        salida=salida,
+        programa="pro",
+    )
+
+
+@herramienta("ArcGIS Pro: ordenar capas (copia)", "crea")
+def arcgis_organizar(
+    aprx: str,
+    capa: str,
+    visible: bool | None = None,
+    renombrar: str | None = None,
+    quitar: bool = False,
+    debajo_de: str | None = None,
+    encima_de: str | None = None,
+    mapa: str | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Mueve (debajo_de / encima_de otra capa), enciende o apaga, renombra o quita una capa; guarda una COPIA."""
+    return puentes.arcgis(
+        "organizar",
+        aprx=aprx,
+        capa=capa,
+        visible=visible,
+        renombrar=renombrar,
+        quitar=quitar,
+        debajo_de=debajo_de,
+        encima_de=encima_de,
+        mapa=mapa,
+        salida=salida,
+        programa="pro",
+    )
+
+
+@herramienta("ArcGIS Pro: layout desde plantilla (copia)", "crea")
+def arcgis_crear_layout(
+    aprx: str,
+    plantilla: str,
+    marcos: dict[str, dict] | None = None,
+    textos: dict[str, str] | None = None,
+    leyenda: list[str] | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Importa un layout de plantilla (.pagx, una ruta o su nombre en el perfil privado) y apunta cada marco de mapa:
+    marcos = {"mapa": {"mapa": "Mapa", "capa": "Geología"}, "detalle": {"mapa": "Detalle", "bbox": [...],
+    "escala": 10000, "muestra": "detalle", "fondo": "#bfe3f5"}}; textos = {nombre del elemento de texto: texto}
+    ('sistema' se llena solo); leyenda = capas del
+    mapa principal en ese orden. Los mapas vacíos de la plantilla se quitan. Guarda una COPIA del proyecto."""
+    plantilla = _plantilla(plantilla, ".pagx")
+    return puentes.arcgis(
+        "crear_layout", aprx=aprx, plantilla=plantilla, marcos=marcos, textos=textos, leyenda=leyenda, salida=salida, programa="pro"
+    )
+
+
 @herramienta("ArcGIS: código arcpy", "cambia")
 def arcgis_python(codigo: str, programa: str | None = None) -> dict:
     """Ejecuta código arcpy (deja el valor en 'resultado'). Desactivado salvo CHASKI_PERMITIR_PYTHON=1.
@@ -720,6 +1070,9 @@ GUIA = """# Guía rápida de Chaski GIS by AndeanX
 - Antes de unir tablas: datos_comparar_claves. Para datos que no tienes: web_buscar_fuentes y luego descargar.
 - Cada descarga deja un *_fuente.txt para citar. Revisa los mapas con qgis_ver_mapa o qgis_ver_layout antes de exportar.
 - ArcGIS: las herramientas arcgis_* sirven para Pro y ArcMap 10.x (un .mxd siempre va a ArcMap).
+- Asesor: chaski_recomendar (paso a paso de un trabajo), chaski_ideas (proyectos) y chaski_consejo (decisiones).
+- Sin programas abiertos: datos_geoproceso, datos_convertir (KML, KMZ, GPX, DXF), datos_coordenadas, datos_grafico,
+  raster_terreno, raster_indice, raster_reclasificar, raster_estadisticas y raster_perfil.
 """
 
 
@@ -752,6 +1105,36 @@ def receta_datos(zona: str, temas: str = "geología, ríos, vías, DEM e imágen
     return f"""Para la zona {zona}, dime qué datos puedo conseguir de: {temas}.
 Usa web_buscar_fuentes por tema y, para cada fuente, indica resolución o escala, fecha, formato y licencia.
 Si te digo cuáles quiero, descárgalos recortados a la zona en una sola carpeta y dame la lista de archivos con su cita."""
+
+
+@mcp.prompt(name="plan_de_trabajo", title="Plan paso a paso para un trabajo")
+def receta_plan(objetivo: str, zona: str = "", programa: str = "QGIS") -> str:
+    """Convierte una idea en un plan concreto con las herramientas de Chaski y lo ejecuta con tu visto bueno."""
+    return f"""Quiero lograr esto: {objetivo}. Zona: {zona or "por definir"}. Programa: {programa}.
+1. Usa chaski_recomendar con mi objetivo y ubica la zona con web_geocodificar si hace falta.
+2. Muéstrame el plan en pasos cortos: datos y fuentes, qué hace cada herramienta, el tipo de mapa y lo que entregaré.
+3. Pregúntame solo lo que falte (escala, tamaño de lámina, plantilla) y recomienda una opción en cada duda.
+4. Con mi visto bueno, ejecútalo paso a paso, revisa cada resultado y al final dame la lista de archivos y las fuentes."""
+
+
+@mcp.prompt(name="elegir_idea", title="Ayúdame a elegir un proyecto")
+def receta_idea(tema: str = "", nivel: str = "", tiempo: str = "") -> str:
+    """Propone ideas de proyecto, las compara y ayuda a elegir la mejor para ti."""
+    detalle = (f" de {tema}" if tema else "") + (f", nivel {nivel}" if nivel else "") + (f", en {tiempo}" if tiempo else "")
+    return f"""Quiero hacer un proyecto GIS{detalle}.
+1. Usa chaski_ideas para proponerme de 3 a 5 ideas con su pregunta y producto.
+2. Compáralas en una tabla corta: datos que necesitan, dificultad, tiempo y qué tan vistoso queda el resultado.
+3. Recomiéndame una y explica por qué; si la acepto, arma el plan con chaski_recomendar."""
+
+
+@mcp.prompt(name="perfil_geologico", title="Perfil topográfico y geológico A-A'")
+def receta_perfil(zona: str, puntos: str = "") -> str:
+    """Perfil con el DEM y la geología de INGEMMET, listo para el informe."""
+    return f"""Haz un perfil topográfico y geológico en {zona}{f" entre {puntos}" if puntos else ""}.
+1. Ubica la zona (web_geocodificar), baja el DEM (web_dem, en UTM) y la geología 50k de GEOCATMIN (web_descargar_arcgis).
+2. Si no te doy puntos, propón un corte que cruce las unidades principales y pregúntame.
+3. Corre raster_perfil con la geología y su campo de unidad; dime la exageración vertical usada.
+4. Dame el gráfico, la tabla de tramos (unidad, desde, hasta) y la línea A-A' para el mapa."""
 
 
 def main():

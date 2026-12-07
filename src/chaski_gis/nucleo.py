@@ -51,6 +51,14 @@ PARAMETROS_RUTA = (
     "aprx",
     "plantilla",
     "archivo_estilo",
+    "otra",
+    "dem",
+    "ruta_linea",
+    "geologia",
+    "zonas",
+    "capa_corte",
+    "datos",
+    "bandas",
 )
 
 
@@ -69,6 +77,8 @@ def verificar_rutas(argumentos: dict):
         return
     for k in PARAMETROS_RUTA:
         v = argumentos.get(k)
+        if isinstance(v, dict):
+            v = list(v.values())
         for r in v if isinstance(v, (list, tuple)) else [v]:
             if not r or not isinstance(r, str) or "://" in r:
                 continue

@@ -53,11 +53,11 @@ from qgis.core import (
     QgsVectorLayerSimpleLabeling,
     QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QSettings, QSize
+from qgis.PyQt.QtCore import QSettings, QSize, QTimer
 from qgis.PyQt.QtGui import QColor, QFont
 from qgis.PyQt.QtXml import QDomDocument
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 TIPOS_CAPA = {"source", "vector", "raster", "layer", "multilayer", "mesh", "pointcloud", "vectortile"}
 EXT_RASTER = {".tif", ".tiff", ".img", ".vrt", ".asc", ".jp2", ".nc", ".hdf", ".dem", ".bil", ".hgt", ".grd", ".sid", ".ecw"}
 DRIVERS = {
@@ -285,7 +285,25 @@ def cargar_capa(ruta, nombre=None, capa=None, hoja=None, x=None, y=None, crs=Non
             uri = "file:///" + ruta.replace("\\", "/") + f"?type=csv&detectTypes=yes&xField={x}&yField={y}&crs={crs or 'EPSG:4326'}"
         cargadas.append(QgsVectorLayer(uri, base, "delimitedtext"))
     elif ext in {".xlsx", ".xls", ".ods"}:
-        cargadas.append(QgsVectorLayer(f"{ruta}|layername={hoja}" if hoja else ruta, base, "ogr"))
+        tabla = QgsVectorLayer(f"{ruta}|layername={hoja}" if hoja else ruta, base, "ogr")
+        if x and y and tabla.isValid():  # Excel con coordenadas: capa de puntos (en memoria; se guarda con guardar_capa)
+            import processing
+
+            for campo in (x, y):
+                if tabla.fields().indexOf(campo) < 0:
+                    raise ValueError(f"No existe la columna '{campo}'. Hay: {[f.name() for f in tabla.fields()]}")
+            tabla = processing.run(
+                "native:createpointslayerfromtable",
+                {
+                    "INPUT": tabla,
+                    "XFIELD": x,
+                    "YFIELD": y,
+                    "TARGET_CRS": QgsCoordinateReferenceSystem(crs or "EPSG:4326"),
+                    "OUTPUT": "memory:",
+                },
+            )["OUTPUT"]
+            tabla.setName(base)
+        cargadas.append(tabla)
     elif (ext in {".gpkg", ".gdb", ".sqlite"} or os.path.isdir(ruta)) and not capa:
         from qgis.core import QgsProviderRegistry
 
@@ -710,6 +728,7 @@ def estilo(
     invertir=False,
     archivo_estilo=None,
     forma=None,
+    modo=None,
 ):
     l = _capa(capa)
     if tipo == "archivo":
@@ -729,7 +748,8 @@ def estilo(
             if i < 0:
                 raise ValueError(f"No existe el campo '{campo}'")
             todos = list(l.uniqueValues(i))
-            vals = sorted((v for v in todos if _val(v) is not None), key=lambda v: str(_val(v)))
+            orden = {str(k): i for i, k in enumerate(colores or {})}  # la leyenda sigue el orden de 'colores'
+            vals = sorted((v for v in todos if _val(v) is not None), key=lambda v: (orden.get(str(_val(v)), len(orden)), str(_val(v))))
             if len(vals) > 400:
                 raise ValueError(f"'{campo}' tiene {len(vals)} valores distintos; usa graduado o agrupa antes")
             r = _rampa(rampa, invertir)
@@ -814,6 +834,15 @@ def estilo(
             raise ValueError("Para raster: raster_color, sombreado o archivo")
     if opacidad is not None:
         l.setOpacity(float(opacidad))
+    if modo:
+        from qgis.PyQt.QtGui import QPainter
+
+        modos = {"normal": "SourceOver", "multiplicar": "Multiply", "pantalla": "Screen", "superponer": "Overlay"}
+        if modo not in modos:
+            raise ValueError(f"modo: {', '.join(modos)}")
+        nombre_modo = "CompositionMode_" + modos[modo]
+        valor = getattr(QPainter, nombre_modo, None)  # Qt5: en QPainter; Qt6 (QGIS 4): en QPainter.CompositionMode
+        l.setBlendMode(valor if valor is not None else getattr(QPainter.CompositionMode, nombre_modo))
     l.triggerRepaint()
     if iface:
         iface.layerTreeView().refreshLayerSymbology(l.id())
@@ -990,14 +1019,22 @@ def crear_layout(
     leyenda=None,
     grilla=True,
     escala=None,
+    marcos=None,
 ):
     capa_ext = _capa(capa_extension) if capa_extension else None  # valida antes de crear nada
+    for cfg in (marcos or {}).values():
+        for c in cfg.get("capas") or []:
+            _capa(c)
+        if cfg.get("capa"):
+            _capa(cfg["capa"])
     if plantilla and not os.path.exists(plantilla):
         raise FileNotFoundError(plantilla)
     gestor = _proy().layoutManager()
     antes = {l.name() for l in gestor.layouts()}
     try:
-        return _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala)
+        return _crear_layout(
+            nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala, marcos
+        )
     except Exception:
         for l in list(gestor.layouts()):
             if l.name() not in antes:
@@ -1005,7 +1042,7 @@ def crear_layout(
         raise
 
 
-def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala):
+def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala, marcos=None):
     p = _proy()
     gestor = p.layoutManager()
     base, k = nombre, 1
@@ -1030,7 +1067,9 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
     gestor.addLayout(lay)
     pag = lay.pageCollection().page(0).pageSize()
     W, H = pag.width(), pag.height()
-    mapa = next((i for i in lay.items() if isinstance(i, QgsLayoutItemMap)), None)
+    mapas = [i for i in lay.items() if isinstance(i, QgsLayoutItemMap)]
+    # el mapa principal: el de id «mapa»; si no, el primero que no sea un mapa secundario (ubicación, detalle...)
+    mapa = next((i for i in mapas if i.id() == "mapa"), None) or next((i for i in mapas if i.id() not in (marcos or {})), None)
     if not plantilla or mapa is None:
         m = 10
         panel = 62 if W > H else 0
@@ -1057,7 +1096,13 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
         mapa.zoomToExtent(ext)
     if escala:
         mapa.setScale(float(escala))
-    textos = {"titulo": titulo, "subtitulo": subtitulo, "autor": autor, "fuente": fuente, "sistema": p.crs().authid()}
+    textos = {
+        "titulo": titulo,
+        "subtitulo": subtitulo,
+        "autor": autor,
+        "fuente": fuente,
+        "sistema": f"{p.crs().description()} ({p.crs().authid()})",
+    }
     if plantilla:
         from qgis.core import QgsLayoutItemLabel as L
 
@@ -1067,20 +1112,25 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
                     it.setText(textos[it.id()])
                 elif it.text().strip().lower() == it.id():  # marcador sin valor: no se imprime
                     it.setText("")
+        _marcos(lay, mapa, marcos)
         for it in lay.items():
             if isinstance(it, QgsLayoutItemLegend):
                 it.setLinkedMap(mapa)
                 _filtrar_leyenda(it, leyenda)
             if isinstance(it, QgsLayoutItemScaleBar):
-                it.setLinkedMap(mapa)
-                _ajustar_escala(it, mapa)
-        # la grilla de la plantilla conserva su estilo, pero su paso se ajusta a la zona nueva
-        with contextlib.suppress(Exception):
-            e = mapa.extent()
-            for gr in mapa.grids().asList():
-                paso = _paso_bonito(max(e.width(), e.height()) / 5)
-                gr.setIntervalX(paso)
-                gr.setIntervalY(paso)
+                if it.linkedMap() is None or it.linkedMap().id() not in (marcos or {}):
+                    it.setLinkedMap(mapa)  # la escala de un mapa secundario se queda con su mapa
+                _ajustar_escala(it, it.linkedMap())
+        # la grilla de la plantilla conserva su estilo, pero su paso se ajusta a la zona nueva de cada mapa
+        for m in mapas if mapa in mapas else [mapa]:
+            with contextlib.suppress(Exception):
+                e = m.extent()
+                for gr in m.grids().asList():
+                    paso = _paso_bonito(max(e.width(), e.height()) / (4 if m is mapa else 3))
+                    gr.setIntervalX(paso)
+                    gr.setIntervalY(paso)
+                m.updateBoundingRect()  # sin esto, las coordenadas del borde pueden no dibujarse
+                m.refresh()
     else:
         m = 10
         _texto(lay, titulo, m, 7, 18, True, ancho=W - 2 * m)
@@ -1162,6 +1212,62 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
     if not plantilla:
         r["leyenda"] = {"cabe": cabe, "tamano_mm_y_letra": getattr(ley, "_chaski_tam", None)}
     return r
+
+
+def _marcos(lay, principal, marcos):
+    """Mapas secundarios de una plantilla (ubicación, detalle...), por su id: capas propias, encuadre y recuadro.
+    marcos = {id: {"capas": [...], "capa": encuadrar, "bbox": [xmin, ymin, xmax, ymax], "crs_bbox": "EPSG:4326",
+    "crs": "EPSG:4326", "escala": 30000, "margen": 0.05, "muestra": id del mapa cuyo encuadre se dibuja como recuadro,
+    "fondo": "#bfe3f5"}}"""
+    if not marcos:
+        return
+    from qgis.core import QgsCoordinateReferenceSystem, QgsFillSymbol, QgsLayoutItemMapOverview
+
+    p = _proy()
+    por_id = {i.id(): i for i in lay.items() if isinstance(i, QgsLayoutItemMap)}
+    por_id.setdefault("mapa", principal)
+    faltan = [k for k in marcos if k not in por_id]
+    if faltan:
+        raise ValueError(f"La plantilla no tiene mapas con id {faltan}. Tiene: {sorted(por_id)}")
+    for ident, cfg in marcos.items():
+        m = por_id[ident]
+        if cfg.get("crs"):
+            m.setCrs(QgsCoordinateReferenceSystem(cfg["crs"]))
+        crs_m = m.crs() if m.crs().isValid() else p.crs()
+        if cfg.get("capas"):
+            m.setLayers([_capa(c) for c in cfg["capas"]])
+            m.setKeepLayerSet(True)
+            m.setKeepLayerStyles(False)
+        ext = None
+        if cfg.get("bbox"):
+            b = cfg["bbox"]
+            ext = QgsRectangle(b[0], b[1], b[2], b[3])
+            if cfg.get("crs_bbox"):
+                ext = QgsCoordinateTransform(QgsCoordinateReferenceSystem(cfg["crs_bbox"]), crs_m, p).transformBoundingBox(ext)
+        elif cfg.get("capa"):
+            c = _capa(cfg["capa"])
+            ext = QgsCoordinateTransform(c.crs(), crs_m, p).transformBoundingBox(c.extent())
+            ext.scale(1 + 2 * float(cfg.get("margen", 0.05)))
+        if ext is not None:
+            m.zoomToExtent(ext)
+        if cfg.get("escala"):
+            m.setScale(float(cfg["escala"]))
+        if cfg.get("fondo"):  # color de fondo del mapa (p. ej. el mar donde no hay datos)
+            m.setBackgroundEnabled(True)
+            m.setBackgroundColor(QColor(cfg["fondo"]))
+        if cfg.get("muestra"):
+            otro = por_id.get(cfg["muestra"])
+            if otro is None:
+                raise ValueError(f"muestra: no hay un mapa con id '{cfg['muestra']}'")
+            ov = QgsLayoutItemMapOverview(f"Recuadro {cfg['muestra']}", m)
+            ov.setLinkedMap(otro)
+            ov.setFrameSymbol(
+                QgsFillSymbol.createSimple(
+                    {"color": "255,0,0,25", "outline_color": cfg.get("color_recuadro", "#e60000"), "outline_width": "0.6"}
+                )
+            )
+            m.overviews().addOverview(ov)
+        m.refresh()
 
 
 def _filtrar_leyenda(ley, leyenda=None):
@@ -1293,8 +1399,30 @@ def exportar_layout(nombre, ruta, dpi=300, sobrescribir=False):
     return {"guardado": ruta}
 
 
-def proyecto_archivo(accion, ruta=None, forzar=False, crs=None):
+def abrir_layout(nombre):
+    lay = _proy().layoutManager().layoutByName(nombre)
+    if not lay:
+        raise ValueError(f"No existe el layout '{nombre}'. Hay: {[l.name() for l in _proy().layoutManager().layouts()]}")
+    if not iface:
+        return {"abierto": False, "aviso": "QGIS corre sin ventana: exporta el layout para verlo"}
+    disenador = iface.openLayoutDesigner(lay)
+    if disenador and disenador.view():
+        QTimer.singleShot(400, disenador.view().zoomFull)  # la hoja entera a la vista
+    return {"abierto": True, "layout": nombre}
+
+
+def proyecto_archivo(accion, ruta=None, forzar=False, crs=None, color=None):
     p = _proy()
+    if accion == "fondo":
+        nuevo = QColor(color or "")
+        if not nuevo.isValid():
+            raise ValueError(f"Color no válido: {color} (usa uno como '#bfe3f5')")
+        p.setBackgroundColor(nuevo)
+        c = _lienzo()
+        if c:
+            c.setCanvasColor(nuevo)
+            c.refresh()
+        return {"fondo": nuevo.name()}
     if accion == "crs":
         nuevo = QgsCoordinateReferenceSystem(crs or "")
         if not nuevo.isValid():
@@ -1321,7 +1449,7 @@ def proyecto_archivo(accion, ruta=None, forzar=False, crs=None):
         if not p.read(ruta):
             raise RuntimeError(f"No se pudo abrir {ruta}")
         return {"abierto": ruta, "capas": len(p.mapLayers())}
-    raise ValueError("accion: guardar_como, guardar, abrir o crs")
+    raise ValueError("accion: guardar_como, guardar, abrir, crs o fondo")
 
 
 # ------------------------------------------------------------------------------------------- código libre
@@ -1371,6 +1499,7 @@ ORDENES = {
         exportar_vista,
         crear_layout,
         exportar_layout,
+        abrir_layout,
         proyecto_archivo,
         ejecutar_python,
     )

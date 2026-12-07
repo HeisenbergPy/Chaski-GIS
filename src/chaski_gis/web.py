@@ -424,9 +424,10 @@ def descargar_imagen(
             with rasterio.open(href) as src:
                 caja = transform_bounds("EPSG:4326", src.crs, w, s, e, n, densify_pts=21)
                 ven = from_bounds(*caja, transform=src.transform).round_offsets().round_lengths()
+                indices = list(range(1, src.count + 1))  # 'visual' (color verdadero) trae 3 bandas en un solo archivo
                 if forma is None:
-                    datos = src.read(1, window=ven, boundless=True, fill_value=0)
-                    forma = datos.shape
+                    datos = src.read(indices, window=ven, boundless=True, fill_value=0)
+                    forma = datos.shape[1:]
                     perfil = src.profile.copy()
                     perfil.update(
                         driver="GTiff",
@@ -441,12 +442,15 @@ def descargar_imagen(
                     )
                     perfil.pop("photometric", None)
                 else:
-                    datos = src.read(1, window=ven, out_shape=forma, boundless=True, fill_value=0, resampling=Resampling.bilinear)
+                    datos = src.read(
+                        indices, window=ven, out_shape=(len(indices), *forma), boundless=True, fill_value=0, resampling=Resampling.bilinear
+                    )
             f = ruta_libre(dest / f"{item_id}_{b}.tif")
-            with rasterio.open(f, "w", **{**perfil, "dtype": datos.dtype}) as out:
-                out.write(datos, 1)
+            extra = {"photometric": "RGB"} if len(datos) == 3 and datos.dtype == np.uint8 else {}
+            with rasterio.open(f, "w", **{**perfil, "count": len(datos), "dtype": datos.dtype, **extra}) as out:
+                out.write(datos)
             salidas.append(str(f))
-            pila.append(datos)
+            pila.extend(datos)
     res = {"bandas": salidas, "crs": str(perfil["crs"]), "tamano_px": list(forma[::-1])}
     if compuesto and len(pila) > 1:
         tipo = np.result_type(*[p.dtype for p in pila])
@@ -454,7 +458,8 @@ def descargar_imagen(
         with rasterio.open(f, "w", **{**perfil, "count": len(pila), "dtype": tipo}) as out:
             for i, p in enumerate(pila, 1):
                 out.write(p.astype(tipo), i)
-                out.set_band_description(i, bandas[i - 1])
+                if len(pila) == len(bandas):
+                    out.set_band_description(i, bandas[i - 1])
         res["compuesto"] = str(f)
     _nota_fuente(
         Path(salidas[0]),
@@ -540,6 +545,46 @@ def dem_copernicus(bbox, salida: str | None = None, carpeta: str | None = None, 
         "mosaicos": len(urls),
         "crs": str(perfil["crs"]),
         "tamano_px": [int(perfil["width"]), int(perfil["height"])],
+    }
+
+
+NOMINATIM = "https://nominatim.openstreetmap.org/search"
+
+
+def geocodificar(lugar: str, pais: str | None = "pe", limite: int = 5) -> dict:
+    """Ubica un lugar por su nombre (distrito, ciudad, río, cerro, mina...) con OpenStreetMap (Nominatim): da sus
+    coordenadas, su bbox en grados para las demás herramientas y la zona UTM sugerida."""
+    from .locales import utm_sugerido
+
+    if not lugar or not lugar.strip():
+        raise ValueError("Falta el nombre del lugar")
+    params = {"q": lugar, "format": "jsonv2", "limit": max(1, min(int(limite), 10)), "accept-language": "es"}
+    if pais:
+        params["countrycodes"] = pais
+    with _cliente(30) as c:
+        r = c.get(NOMINATIM, params=params)
+        r.raise_for_status()
+        datos = r.json()
+    if not datos and pais:
+        return {"lugares": [], "aviso": f"No encontré '{lugar}' en {pais.upper()}; prueba con pais=None o un nombre más completo"}
+    lugares = []
+    for d in datos:
+        lat, lon = float(d["lat"]), float(d["lon"])
+        s, n, o, e = (float(x) for x in d.get("boundingbox", [lat, lat, lon, lon]))
+        lugares.append(
+            {
+                "nombre": d.get("display_name"),
+                "tipo": f"{d.get('category', '')}/{d.get('type', '')}",
+                "lon": round(lon, 6),
+                "lat": round(lat, 6),
+                "bbox": [round(o, 5), round(s, 5), round(e, 5), round(n, 5)],
+                "utm_sugerido": utm_sugerido(lon, lat),
+            }
+        )
+    return {
+        "lugares": lugares,
+        "fuente": "OpenStreetMap (Nominatim), datos ODbL",
+        "uso": "pasa 'bbox' a web_dem, web_osm o web_descargar_arcgis",
     }
 
 

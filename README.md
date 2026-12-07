@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="recursos/banner-oscuro.png">
-    <img src="recursos/banner.png" alt="Chaski GIS by AndeanX" width="720">
+    <source media="(prefers-color-scheme: dark)" srcset="recursos/banner-animado-oscuro.webp">
+    <img src="recursos/banner-animado.webp" alt="Chaski GIS by AndeanX" width="720">
   </picture>
 </p>
 
@@ -36,8 +36,10 @@ exporta, sin modificar nunca tus archivos originales.
 
 > **In English.** Chaski GIS is an MCP server that lets an AI assistant work with QGIS (live, through a local plugin),
 > ArcGIS Pro and ArcMap 10.x (through a persistent arcpy worker), your local geodata and public web sources: INGEMMET,
-> IGN, ANA, SENAMHI, CENEPRED, Copernicus DEM, Sentinel-2, ESA WorldCover and OpenStreetMap. Every result is written
-> to a new file and every download carries a citation note. Built by [Team AndeanX](https://andeanx.netlify.app) in Peru.
+> IGN, ANA, SENAMHI, CENEPRED, Copernicus DEM, Sentinel-2, ESA WorldCover and OpenStreetMap. It also works without
+> any GIS open (geoprocessing, format and coordinate conversion, terrain, spectral indices, geological profiles) and
+> acts as an advisor: step-by-step plans for 17 kinds of GIS work, project ideas and cartographic advice. Every result
+> is written to a new file and every download carries a citation note. Built by [Team AndeanX](https://andeanx.netlify.app) in Peru.
 
 # **1. Por qué Chaski GIS**
 
@@ -55,6 +57,8 @@ los servicios geográficos públicos.
 
 | | |
 |---|---|
+| **Te asesora** | Dile qué quieres lograr y arma el paso a paso con fuentes, herramientas y tipo de mapa; propone ideas de proyectos y te ayuda a decidir clases, colores, escala y formatos. |
+| **Sin abrir programas** | Geoprocesos, KML, KMZ, GPX y DXF, coordenadas GMS y UTM, gráficos, pendiente, NDVI, razones de bandas y perfiles geológicos directamente sobre tus archivos. |
 | **Tres programas, un solo lenguaje** | QGIS 3 y 4 en vivo, ArcGIS Pro (Python 3) y ArcMap 10.x (Python 2.7). Un `.mxd` se envía solo a ArcMap. |
 | **Datos oficiales del Perú** | Consulta directa a GEOCATMIN, IDEP, SNIRH, SENAMHI y SIGRID, recortada a tu zona y guardada en SHP o TIF. |
 | **Datos globales** | Copernicus DEM, Sentinel-2, Landsat, WorldCover y OpenStreetMap, sin descargar escenas completas. |
@@ -87,10 +91,18 @@ coordenadas en azul, rosa de los vientos, escala en kilómetros y simbología or
       <a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">
         <img src="recursos/video.webp" alt="Video de lanzamiento de Chaski GIS" width="300">
       </a><br>
-      <sub><a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">Ver el video completo (56 s, con sonido)</a></sub>
+      <sub><a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">Ver el video completo (1:29, con sonido)</a></sub>
     </td>
   </tr>
 </table>
+
+**En QGIS y ArcGIS Pro a la vez.** El mismo pedido arma el mismo mapa en los dos programas: costa de Cañete con imagen
+Sentinel-2, relieve, geología 50k de INGEMMET con los colores de un informe de campo, estaciones desde un Excel propio,
+mapa de ubicación y detalle satelital. A la izquierda lo exporta QGIS; a la derecha, ArcGIS Pro.
+
+<p align="center">
+  <img src="recursos/canete-qgis-pro.jpg" alt="El mismo mapa A3 exportado por QGIS y por ArcGIS Pro" width="900">
+</p>
 
 Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL` y se piden por su nombre
 (sección [7](#7-configuración)). El ejemplo se puede reproducir con
@@ -171,16 +183,18 @@ El complemento también puede copiarse desde [`qgis_plugin/chaski_gis`](qgis_plu
 # **4. Herramientas**
 
 ---
-54 herramientas en cinco grupos. Cada una declara si solo lee, si crea archivos nuevos o si puede modificar algo, para
+77 herramientas en siete grupos. Cada una declara si solo lee, si crea archivos nuevos o si puede modificar algo, para
 que el cliente pida confirmación solo cuando corresponde.
 
 | Grupo | N.º | Ejemplos de pedidos |
 |---|---:|---|
-| **Datos locales** `datos_*` | 7 | "¿Qué hay en D:\Proyecto?", "une el Excel del censo a los distritos por ubigeo", "convierte mis estaciones (Excel en UTM) a puntos" |
-| **Web** `web_*` | 10 | "baja la geología 50k de esta zona", "busca Sentinel-2 de mayo sin nubes", "baja el DEM en UTM 17 Sur", "trae los ríos de OpenStreetMap" |
-| **QGIS en vivo** `qgis_*` | 23 | "carga el WMS de SENAMHI", "calcula la pendiente", "colorea la litología por unidad", "arma un A4 con leyenda y grilla y expórtalo" |
-| **ArcGIS Pro y ArcMap** `arcgis_*` | 11 | "Buffer de 200 m a las fallas", "¿qué capas tiene este .mxd?", "cambia el título del layout y expórtalo" |
-| **General** | 3 | Estado, diagnóstico de la instalación y perfil de estilo privado |
+| **Asesor** `chaski_*` | 6 | "¿cómo hago un mapa de susceptibilidad?", "dame ideas de tesis de minería", "¿cuántas clases uso?" |
+| **Datos locales** `datos_*` | 13 | "¿Qué hay en D:\Proyecto?", "une el Excel del censo a los distritos por ubigeo", "convierte mis estaciones (Excel en UTM) a puntos" |
+| **Raster sin programas** `raster_*` | 6 | "pendiente media por unidad geológica", "NDVI de esta imagen", "perfil A-A' con la geología" |
+| **Web** `web_*` | 11 | "baja la geología 50k de esta zona", "busca Sentinel-2 de mayo sin nubes", "baja el DEM en UTM 17 Sur", "trae los ríos de OpenStreetMap" |
+| **QGIS en vivo** `qgis_*` | 24 | "carga el WMS de SENAMHI", "calcula la pendiente", "colorea la litología por unidad", "arma un A4 con leyenda y grilla y expórtalo" |
+| **ArcGIS Pro y ArcMap** `arcgis_*` | 16 | "Buffer de 200 m a las fallas", "arma el proyecto en Pro con mi plantilla", "colorea la geología por unidad y expórtalo" |
+| **Estilo** `estilo_*` | 1 | Tu perfil de estilo privado (plantillas y simbologías) |
 
 <details>
 <summary><b>Referencia completa</b></summary>
@@ -189,6 +203,8 @@ que el cliente pida confirmación solo cuando corresponde.
 |---|---|
 | `chaski_estado` | Versión, conexión con QGIS, ArcGIS Pro y ArcMap detectados, carpetas y perfil |
 | `chaski_diagnostico` | Revisión completa de la instalación con la lista de problemas y su solución |
+| `chaski_recomendar` | Paso a paso para lo que quieres lograr: fuentes, herramientas, tipo de mapa y errores comunes |
+| `chaski_ideas`, `chaski_consejo`, `chaski_capacidades` | Ideas de proyectos, consejos para decidir y lo que hace (y no) |
 | `estilo_perfil` | Plantillas y estilos del perfil privado |
 | `datos_explorar` | Inventario de datos geográficos de una carpeta |
 | `datos_leer` | Campos, filas, CRS, extensión y muestra de un archivo |
@@ -197,6 +213,16 @@ que el cliente pida confirmación solo cuando corresponde.
 | `datos_actualizar` | Actualización de valores desde otra tabla (todos o solo los vacíos) |
 | `datos_tabla_a_puntos` | Excel o CSV con coordenadas a capa de puntos |
 | `datos_reproyectar` | Cambio de sistema de coordenadas |
+| `datos_geoproceso` | Buffer, recortar, intersectar, unión espacial, contar en polígonos, disolver, medir y más |
+| `datos_crear` | Puntos, líneas o polígonos desde coordenadas (vértices de una concesión, punto de salida) |
+| `datos_convertir` | SHP, GPKG, GeoJSON, KML, KMZ, GPX, DXF, CSV y Excel |
+| `datos_coordenadas` | Grados, grados-minutos-segundos y UTM, en los dos sentidos |
+| `datos_estadisticas`, `datos_grafico` | Totales por grupo (ha, %, km) y gráficos PNG para informes |
+| `raster_terreno` | Pendiente, orientación, sombreado y rugosidad desde el DEM |
+| `raster_indice` | NDVI, NDWI, NBR, SAVI, EVI y razones de bandas para óxidos de hierro y arcillas |
+| `raster_recortar`, `raster_reclasificar` | Recorte, reproyección y clases con hectáreas por clase |
+| `raster_estadisticas`, `raster_perfil` | Estadísticas por polígono y perfil A-A' con la geología que corta |
+| `web_geocodificar` | Ubica un lugar por su nombre: bbox en grados y zona UTM |
 | `web_buscar_fuentes` | Catálogo de fuentes por tema y región |
 | `web_explorar_arcgis` | Servicios, capas y campos de un servidor ArcGIS REST |
 | `web_descargar_arcgis` | Descarga de una capa ArcGIS REST recortada y filtrada |
@@ -216,18 +242,24 @@ que el cliente pida confirmación solo cuando corresponde.
 | `qgis_zoom`, `qgis_organizar` | Vista, orden, nombre y visibilidad de capas |
 | `qgis_guardar_capa` | Exportación a SHP, GPKG, GeoJSON, KML, XLSX, CSV, DXF o TIF |
 | `qgis_ver_mapa`, `qgis_ver_layout` | Imagen del mapa o del layout para revisión |
-| `qgis_crear_layout`, `qgis_exportar_layout` | Layout con título, leyenda, escala, norte y grilla, o con plantilla `.qpt` |
-| `qgis_proyecto` | Guardar como, guardar, abrir y cambiar el CRS del proyecto |
+| `qgis_crear_layout`, `qgis_exportar_layout` | Layout con título, leyenda, escala, norte y grilla, o con plantilla `.qpt` (con mapas de ubicación y detalle) |
+| `qgis_abrir_layout` | Abre el layout en el diseñador de QGIS para seguir editándolo a mano |
+| `qgis_proyecto` | Guardar como, guardar, abrir, cambiar el CRS y el color de fondo del proyecto |
 | `qgis_python` | PyQGIS libre (desactivado por defecto) |
 | `arcgis_estado`, `arcgis_proyecto`, `arcgis_describir` | Licencia y extensiones, contenido de `.aprx` y `.mxd`, descripción de datos |
 | `arcgis_buscar_herramientas`, `arcgis_ayuda`, `arcgis_herramienta` | Cualquier herramienta de arcpy, incluida Spatial Analyst |
 | `arcgis_agregar_capas`, `arcgis_cambiar_textos` | Capas y textos del layout, siempre en una copia |
 | `arcgis_exportar_layout`, `arcgis_ver_layout` | Exportación a PDF, PNG, JPG o TIF y vista previa |
+| `arcgis_crear_proyecto` | Proyecto `.aprx` nuevo en ArcGIS Pro, con su geodatabase y el CRS pedido |
+| `arcgis_estilo`, `arcgis_etiquetas` | Simbología simple, por valores únicos, ráster estirado o desde un `.lyrx`; etiquetas (en una copia) |
+| `arcgis_organizar` | Visibilidad, nombre, orden y quitar capas en Pro (en una copia) |
+| `arcgis_crear_layout` | Layout desde una plantilla `.pagx` del perfil: mapa principal, ubicación y detalle, leyenda y textos |
 | `arcgis_python` | arcpy libre (desactivado por defecto) |
 
 </details>
 
-**Recetas y recursos.** Las recetas `mapa_de_mi_zona`, `unir_tablas` y `datos_de_mi_zona` guían al asistente por los
+**Recetas y recursos.** Las recetas `plan_de_trabajo`, `elegir_idea`, `perfil_geologico`, `mapa_de_mi_zona`,
+`unir_tablas` y `datos_de_mi_zona` guían al asistente por los
 trabajos más frecuentes. Los recursos `chaski://fuentes` (catálogo) y `chaski://guia` (convenciones de zona y UTM)
 le dan contexto sin gastar llamadas.
 
@@ -293,7 +325,7 @@ se puede pedir por su nombre (`plantilla="mi_a4_vertical"`) y `estilo_perfil` li
 ---
 ```
 src/chaski_gis/          Servidor MCP
-  server.py              54 herramientas, recetas, recursos y línea de comandos
+  server.py              77 herramientas, recetas, recursos y línea de comandos
   nucleo.py              Registro, anotaciones y carpetas permitidas
   locales.py             Lectura, comparación, unión y conversión de datos locales
   web.py                 Catálogo, ArcGIS REST, WMS, STAC, DEM, WorldCover, OSM y descargas

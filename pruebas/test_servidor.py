@@ -6,7 +6,7 @@ import pytest
 
 from chaski_gis import server
 
-GRUPOS = ("chaski_", "estilo_", "datos_", "web_", "qgis_", "arcgis_")
+GRUPOS = ("chaski_", "estilo_", "datos_", "raster_", "web_", "qgis_", "arcgis_")
 
 
 def _herramientas():
@@ -22,10 +22,20 @@ def test_herramientas_registradas():
         assert h.description and len(h.description) > 25, f"{h.name} necesita una descripción útil"
 
 
+# herramientas que solo existen en ArcGIS Pro (trabajan sobre un .aprx): no eligen programa
+SOLO_PRO = {"arcgis_crear_proyecto", "arcgis_estilo", "arcgis_etiquetas", "arcgis_organizar", "arcgis_crear_layout"}
+
+
 def test_arcgis_acepta_programa():
     for h in _herramientas():
-        if h.name.startswith("arcgis_"):
+        if h.name.startswith("arcgis_") and h.name not in SOLO_PRO:
             assert "programa" in h.inputSchema["properties"], h.name
+
+
+def test_solo_pro_registradas():
+    nombres = {h.name for h in _herramientas()}
+    assert SOLO_PRO <= nombres
+    assert "qgis_abrir_layout" in nombres
 
 
 def test_estado_sin_qgis(monkeypatch):

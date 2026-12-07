@@ -1,0 +1,207 @@
+# Ideas de proyectos (chaski_ideas) y consejos de cartografía (chaski_consejo).
+# flujo = id de flujos.yaml con el paso a paso. nivel: basico, intermedio o avanzado.
+ideas:
+  - titulo: "Mapa geológico de tu zona de tesis con tus estaciones"
+    tema: geologia
+    nivel: basico
+    pregunta: "¿Qué unidades afloran donde hice mis estaciones y cuánta área ocupa cada una?"
+    producto: "Mapa A3, tabla de áreas por unidad y gráfico de barras"
+    flujo: mapa_geologico
+  - titulo: "Perfil geológico A-A' de una quebrada o valle"
+    tema: geologia
+    nivel: basico
+    pregunta: "¿Cómo cambian el relieve y las unidades a lo largo de un corte?"
+    producto: "Perfil con unidades coloreadas y tabla de tramos"
+    flujo: perfil_geologico
+  - titulo: "Pendiente media por unidad geológica"
+    tema: geologia
+    nivel: intermedio
+    pregunta: "¿Qué litologías forman las laderas más empinadas?"
+    producto: "Mapa de pendientes y ranking de unidades por pendiente media"
+    flujo: pendientes
+  - titulo: "Anomalías de óxidos de hierro y arcillas cerca de un proyecto"
+    tema: mineria
+    nivel: intermedio
+    pregunta: "¿Dónde se concentran las firmas espectrales de alteración?"
+    producto: "Mapa de anomalías sobre la geología y lista de zonas para verificar"
+    flujo: alteracion_hidrotermal
+  - titulo: "Concesiones mineras frente a áreas naturales protegidas"
+    tema: mineria
+    nivel: basico
+    pregunta: "¿Qué concesiones se superponen con áreas protegidas y cuánta área?"
+    producto: "Mapa de superposición y tabla por titular"
+    flujo: catastro_minero
+  - titulo: "Expansión de un tajo o relavera entre dos años"
+    tema: mineria
+    nivel: intermedio
+    pregunta: "¿Cuánto creció la huella minera entre dos fechas?"
+    producto: "Mapa de cambio y hectáreas de pérdida de vegetación"
+    flujo: cambio_cobertura
+  - titulo: "Geoquímica de Cu y Au en sedimentos por cuenca"
+    tema: mineria
+    nivel: avanzado
+    pregunta: "¿Qué microcuencas tienen anomalías por encima del percentil 95?"
+    producto: "Mapa de cuencas por anomalía y estadísticas por elemento"
+    flujo: geoquimica
+  - titulo: "Morfometría de una microcuenca"
+    tema: hidrologia
+    nivel: intermedio
+    pregunta: "¿Qué forma, pendiente y red de drenaje tiene la cuenca y qué dice de su respuesta a lluvias?"
+    producto: "Mapa de la cuenca, red de drenaje y tabla morfométrica"
+    flujo: cuenca
+  - titulo: "Perfil longitudinal del río principal"
+    tema: hidrologia
+    nivel: basico
+    pregunta: "¿Dónde cambia la pendiente del cauce (rupturas, posibles fallas)?"
+    producto: "Perfil longitudinal y ubicación de quiebres"
+    flujo: perfil_geologico
+  - titulo: "Zonas inundables de un valle costero en El Niño"
+    tema: riesgos
+    nivel: intermedio
+    pregunta: "¿Qué viviendas y vías están en zonas bajas cerca del río?"
+    producto: "Mapa de zonas inundables con agua observada en una crecida"
+    flujo: inundacion
+  - titulo: "Susceptibilidad a huaicos en una quebrada"
+    tema: riesgos
+    nivel: avanzado
+    pregunta: "¿Qué sectores combinan pendiente fuerte, material suelto y lluvia intensa?"
+    producto: "Mapa de susceptibilidad en 5 niveles validado con el inventario de INGEMMET"
+    flujo: susceptibilidad
+  - titulo: "Peligros geológicos en una carretera"
+    tema: riesgos
+    nivel: intermedio
+    pregunta: "¿Qué tramos de la vía cruzan zonas de movimientos en masa?"
+    producto: "Mapa de la vía por tramos de peligro y tabla de kilómetros"
+    flujo: accesibilidad
+  - titulo: "Estado de la vegetación de lomas costeras"
+    tema: ambiente
+    nivel: basico
+    pregunta: "¿Cuánta área verde tienen las lomas en invierno y en verano?"
+    producto: "Mapas de NDVI en dos fechas y área por clase"
+    flujo: vegetacion_ndvi
+  - titulo: "Línea base y área de influencia de un proyecto"
+    tema: ambiente
+    nivel: intermedio
+    pregunta: "¿Qué ríos, coberturas y centros poblados hay en el área de influencia?"
+    producto: "Serie de láminas con la misma plantilla y cuadros de área"
+    flujo: linea_base_ambiental
+  - titulo: "Áreas quemadas tras un incendio forestal"
+    tema: ambiente
+    nivel: intermedio
+    pregunta: "¿Cuánta área se quemó y con qué severidad?"
+    producto: "Mapa de dNBR en clases de severidad"
+    flujo: cambio_cobertura
+  - titulo: "Expansión urbana de una ciudad"
+    tema: urbano
+    nivel: intermedio
+    pregunta: "¿Hacia dónde creció la ciudad y sobre qué terrenos?"
+    producto: "Mapa de crecimiento con dos fechas y área por tipo de suelo ocupado"
+    flujo: cambio_cobertura
+  - titulo: "Densidad poblacional por distrito"
+    tema: urbano
+    nivel: basico
+    pregunta: "¿Qué distritos tienen más habitantes por km²?"
+    producto: "Mapa de coropletas normalizado y gráfico"
+    flujo: mapa_censal
+  - titulo: "Accesibilidad de centros poblados a una carretera"
+    tema: urbano
+    nivel: basico
+    pregunta: "¿Cuántos pueblos están a más de 5 km de una vía?"
+    producto: "Mapa de distancias y tabla de pueblos alejados"
+    flujo: accesibilidad
+  - titulo: "Aptitud de terrenos para agricultura por pendiente"
+    tema: agricultura
+    nivel: basico
+    pregunta: "¿Qué parte de la parcela es apta para cultivo según la pendiente?"
+    producto: "Mapa de clases de pendiente con hectáreas por clase"
+    flujo: pendientes
+  - titulo: "Salud de cultivos por parcela"
+    tema: agricultura
+    nivel: intermedio
+    pregunta: "¿Qué parcelas tienen NDVI bajo respecto a su promedio?"
+    producto: "NDVI medio por parcela y mapa de alertas"
+    flujo: vegetacion_ndvi
+  - titulo: "Mapa de ubicación para una tesis o informe"
+    tema: general
+    nivel: basico
+    pregunta: "¿Dónde está la zona de estudio en el Perú, la región y la provincia?"
+    producto: "Lámina de ubicación lista para el capítulo 1"
+    flujo: mapa_ubicacion
+  - titulo: "Datos del GPS a un mapa en minutos"
+    tema: general
+    nivel: basico
+    pregunta: "¿Cómo paso mis puntos de campo (Excel, KML, GPX) a un mapa limpio?"
+    producto: "Capa de puntos, mapa y archivos para GPS y Google Earth"
+    flujo: estaciones_campo
+  - titulo: "Atlas de una cuenca con la misma plantilla"
+    tema: general
+    nivel: avanzado
+    pregunta: "¿Cómo armo varias láminas temáticas iguales (geología, pendiente, cobertura, peligros)?"
+    producto: "Serie de mapas con plantilla propia"
+    flujo: linea_base_ambiental
+
+consejos:
+  clasificacion: |
+    Cómo elegir las clases:
+    - Cortes naturales (Jenks): para datos con grupos claros; buenos para explorar.
+    - Cuantiles: el mismo número de elementos por clase; resalta diferencias, pero puede separar valores casi iguales.
+    - Intervalos iguales: para comparar mapas o variables con rango conocido (p. ej. pendiente 0-90).
+    - Cortes propios: cuando hay normas o umbrales (pendientes 0-5-15-25-45, susceptibilidad 1-5, ppm de fondo).
+    - Entre 4 y 7 clases; más de 7 el ojo no las distingue.
+  colores: |
+    Paletas según el dato:
+    - Secuencial (un tono de claro a oscuro): cantidades (densidad, altitud, NDVI).
+    - Divergente (dos tonos y un centro neutro): desviaciones de un valor (cambio, anomalía).
+    - Categórica (tonos distintos de brillo parecido): tipos (unidades, cobertura, titulares).
+    - Geología: sigue la edad (Cuaternario amarillos, Neógeno naranjas, Paleógeno ocres, Cretácico verdes, Jurásico
+      azules, intrusivos rojos y rosados) o los colores de INGEMMET.
+    - Evita el arcoíris y el rojo con verde juntos (daltonismo); el agua siempre en azul.
+  proyeccion: |
+    Sistemas de coordenadas en el Perú:
+    - Trabajo y medidas: UTM WGS84 de la zona (17S = EPSG:32717, 18S = 32718, 19S = 32719).
+    - Si la zona cruza dos husos, usa el que cubre la mayor parte y dilo en el membrete.
+    - Mapas de todo el país: geográficas WGS84 (EPSG:4326) o una cónica equivalente para áreas.
+    - Nunca midas áreas ni distancias en grados.
+  escala: |
+    Escala y detalle:
+    - 1:5 000 a 1:10 000: obras, predios (DEM de LiDAR o drones).
+    - 1:25 000 a 1:50 000: proyectos y tesis (geología 50k, DEM de 12-30 m, Sentinel-2 de 10 m).
+    - 1:100 000 a 1:250 000: regiones y cuencas grandes.
+    - Regla: no publiques a una escala más grande que la de tu dato de menor detalle.
+  layout: |
+    Un buen layout tiene: título claro (qué y dónde), mapa principal grande, leyenda ordenada, escala gráfica y
+    numérica, norte, grilla de coordenadas, mapa de ubicación, sistema de coordenadas, fuente y fecha, autor y número
+    de lámina. Usa una plantilla propia (perfil privado) para que todos tus mapas se vean iguales.
+  leyenda: |
+    Leyenda:
+    - Solo lo que se ve en el mapa; sin "capas base" ni nombres de archivos.
+    - En geología, de lo más joven a lo más antiguo, con el símbolo de la unidad.
+    - Nombres en español y con unidades (ha, m, %, ppm).
+  dem: |
+    Qué DEM usar:
+    - Copernicus GLO-30 (30 m): el mejor gratis para casi todo el Perú.
+    - ALOS PALSAR 12.5 m (ASF): más detalle, con artefactos en zonas empinadas.
+    - LiDAR o drones: obras y estabilidad de taludes.
+    - Reproyecta a UTM antes de calcular pendientes o curvas.
+  imagenes: |
+    Imágenes satelitales:
+    - Sentinel-2 (10-20 m, desde 2015, cada 5 días): vegetación, agua, cambios recientes.
+    - Landsat (30 m, desde 1984): cambios largos en el tiempo.
+    - Elige escenas con menos de 20 % de nubes y de la misma temporada si vas a comparar.
+    - En la sierra, las de mayo a setiembre (estiaje) suelen estar más despejadas.
+  normalizacion: |
+    En mapas de coropletas usa tasas o densidades (por km², por 1000 habitantes, porcentaje), nunca totales: un
+    distrito grande siempre tendrá más de todo. Para totales usa símbolos proporcionales.
+  interpolacion: |
+    Interpolar solo cuando las muestras cubren la zona de forma pareja. IDW para explorar; kriging cuando hay
+    suficientes datos (más de 50) y estudias el variograma. No interpoles sedimentos de quebrada (usa la cuenca) ni
+    extrapoles fuera de las muestras. Muestra siempre los puntos encima.
+  calidad: |
+    Antes de mapear revisa: CRS de cada capa, geometrías inválidas, duplicados, claves para unir (datos_comparar_claves),
+    coordenadas cambiadas (este por norte) y la fecha de cada fuente.
+  entrega: |
+    Formatos para entregar:
+    - Clientes con ArcGIS: GDB o SHP + .lyrx; con QGIS: GPKG + .qml.
+    - Google Earth: KMZ; GPS: GPX; AutoCAD: DXF (datos_convertir).
+    - Informes: PDF vectorial a 300 ppp y PNG para presentaciones.
+    - Incluye siempre la fuente y la fecha de los datos.

@@ -4,8 +4,8 @@ title: "Chaski GIS by AndeanX: servidor MCP para QGIS, ArcGIS Pro, ArcMap y dato
 type: software
 authors:
   - name: "Team AndeanX"
-version: 0.1.1
-date-released: 2026-12-06
+version: 0.2.0
+date-released: 2026-12-07
 license: Apache-2.0
 repository-code: "https://github.com/HeisenbergPy/Chaski-GIS"
 keywords:
