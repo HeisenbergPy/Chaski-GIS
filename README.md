@@ -23,7 +23,8 @@
   <a href="#2-ejemplo-real"><b>Ejemplo</b></a>&emsp;|&emsp;
   <a href="#4-herramientas"><b>Herramientas</b></a>&emsp;|&emsp;
   <a href="#6-seguridad"><b>Seguridad</b></a>&emsp;|&emsp;
-  <a href="CHANGELOG.md"><b>Novedades</b></a>
+  <a href="CHANGELOG.md"><b>Novedades</b></a>&emsp;|&emsp;
+  <a href="https://andeanx.netlify.app"><b>AndeanX</b></a>
 </p>
 
 ---
@@ -36,7 +37,7 @@ exporta, sin modificar nunca tus archivos originales.
 > **In English.** Chaski GIS is an MCP server that lets an AI assistant work with QGIS (live, through a local plugin),
 > ArcGIS Pro and ArcMap 10.x (through a persistent arcpy worker), your local geodata and public web sources: INGEMMET,
 > IGN, ANA, SENAMHI, CENEPRED, Copernicus DEM, Sentinel-2, ESA WorldCover and OpenStreetMap. Every result is written
-> to a new file and every download carries a citation note. Built by Team AndeanX in Peru.
+> to a new file and every download carries a citation note. Built by [Team AndeanX](https://andeanx.netlify.app) in Peru.
 
 # **1. Por qué Chaski GIS**
 
@@ -65,23 +66,35 @@ los servicios geográficos públicos.
 # **2. Ejemplo real**
 
 ---
-Este fue el pedido, en una sola frase:
-
-> *Baja la geología 50k de INGEMMET de la Cordillera Blanca, el DEM y los ríos, y arma un mapa A4 en QGIS.*
-
-Chaski encadenó ocho herramientas y entregó el PDF en poco más de dos minutos, casi todos dedicados a la descarga de
-OpenStreetMap. Los tiempos de la imagen son los medidos.
+Un mapa geológico de la Cordillera Blanca, pedido por pedido, como se lo pedirías a un colega. Cada frase activó
+herramientas de Chaski en QGIS, con datos reales de INGEMMET, Copernicus y OpenStreetMap; los tiempos son los
+medidos.
 
 <p align="center">
-  <img src="recursos/demo.png" alt="Del pedido al mapa geológico de la Cordillera Blanca" width="900">
+  <img src="recursos/demo.jpg" alt="El mapa de la Cordillera Blanca armándose pedido por pedido" width="900">
 </p>
 
-<p align="center">
-  <img src="recursos/relieve.webp" alt="El mapa de QGIS sobre el relieve 3D de la Cordillera Blanca" width="420"><br>
-  <sub>El mismo mapa sobre el relieve del DEM descargado (fotograma del video de lanzamiento).</sub>
-</p>
+**Con tu estilo.** Al final basta un pedido más: *ármalo con mi estilo*. Chaski toma la plantilla de tu perfil
+privado y entrega el layout con tu diseño, tus colores y tu logo. Este es el estilo de los mapas de AndeanX: marco y
+coordenadas en azul, rosa de los vientos, escala en kilómetros y simbología ordenada.
 
-El ejemplo completo se puede reproducir con [`docs/demo/cordillera_blanca.py`](docs/demo/cordillera_blanca.py).
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="recursos/estilo-andeanx.jpg" alt="Mapa geológico de la Cordillera Blanca con el estilo AndeanX" width="400">
+    </td>
+    <td align="center" width="50%">
+      <a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">
+        <img src="recursos/video.webp" alt="Video de lanzamiento de Chaski GIS" width="300">
+      </a><br>
+      <sub><a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">Ver el video completo (56 s, con sonido)</a></sub>
+    </td>
+  </tr>
+</table>
+
+Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL` y se piden por su nombre
+(sección [7](#7-configuración)). El ejemplo se puede reproducir con
+[`docs/demo/cordillera_blanca.py`](docs/demo/cordillera_blanca.py).
 
 # **3. Instalación**
 
@@ -271,7 +284,9 @@ Para reportar una vulnerabilidad, consulta [`SECURITY.md`](SECURITY.md).
 
 **Perfil de estilo privado.** El código es abierto, tus plantillas no tienen por qué serlo. Guárdalas fuera del
 repositorio y apunta `CHASKI_PERFIL` a esa carpeta; `qgis_crear_layout` las usa con el parámetro `plantilla`. En una
-plantilla `.qpt`, los elementos con id `titulo`, `subtitulo`, `autor` y `fuente` se completan automáticamente.
+plantilla `.qpt`, los elementos con id `titulo`, `subtitulo`, `autor`, `fuente` y `sistema` se completan
+automáticamente; la leyenda muestra solo las capas pedidas y la escala y la grilla se ajustan a la zona. La plantilla
+se puede pedir por su nombre (`plantilla="mi_a4_vertical"`) y `estilo_perfil` lista las que tienes.
 
 # **8. Arquitectura y pruebas**
 
@@ -330,4 +345,7 @@ de GitHub (archivo [`CITATION.cff`](CITATION.cff)).
 - "Chaski GIS", "AndeanX" y sus logotipos son marcas de AndeanX y no están cubiertos por la licencia del código.
 - Los datos descargados conservan la licencia de cada proveedor.
 
-<p align="center"><sub>Hecho en Perú por Team AndeanX</sub></p>
+<p align="center">
+  <a href="https://andeanx.netlify.app"><img src="https://img.shields.io/badge/AndeanX-andeanx.netlify.app-701fed?style=for-the-badge" alt="Sitio de AndeanX"></a>
+</p>
+<p align="center"><sub>Hecho en Perú por <a href="https://andeanx.netlify.app">Team AndeanX</a></sub></p>

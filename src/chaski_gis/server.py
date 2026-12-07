@@ -462,9 +462,11 @@ def qgis_estilo(
     colores: dict[str, str] | None = None,
     invertir: bool = False,
     archivo_estilo: str | None = None,
+    forma: str | None = None,
 ) -> dict:
     """Simbología: tipo = simple, categorizado, graduado, raster_color, sombreado o archivo (.qml/.sld).
-    rampa = nombre de rampa de QGIS (Spectral, Viridis, RdYlGn, Blues...); colores = {valor: '#hex'} para categorías."""
+    rampa = nombre de rampa de QGIS (Spectral, Viridis, RdYlGn, Blues...); colores = {valor: '#hex'} para categorías.
+    En puntos: grosor = tamaño en mm y forma = circulo, cuadrado, rombo, triangulo, estrella o cruz."""
     return puentes.qgis(
         "estilo",
         capa=capa,
@@ -481,13 +483,26 @@ def qgis_estilo(
         colores=colores,
         invertir=invertir,
         archivo_estilo=archivo_estilo,
+        forma=forma,
     )
 
 
 @herramienta("QGIS: etiquetas", "crea")
-def qgis_etiquetas(capa: str, campo: str, tamano: float = 9, color: str = "#222222", halo: bool = True, activar: bool = True) -> dict:
-    """Activa o quita etiquetas de una capa con un campo o una expresión."""
-    return puentes.qgis("etiquetas", capa=capa, campo=campo, tamano=tamano, color=color, halo=halo, activar=activar)
+def qgis_etiquetas(
+    capa: str,
+    campo: str,
+    tamano: float = 9,
+    color: str = "#222222",
+    halo: bool = True,
+    activar: bool = True,
+    letra: str | None = None,
+    negrita: bool = False,
+) -> dict:
+    """Activa o quita etiquetas de una capa con un campo o una expresión. letra = nombre de la fuente
+    (p. ej. 'BankGothic Md BT'); por defecto Arial."""
+    return puentes.qgis(
+        "etiquetas", capa=capa, campo=campo, tamano=tamano, color=color, halo=halo, activar=activar, letra=letra, negrita=negrita
+    )
 
 
 @herramienta("QGIS: acercar", "crea")
@@ -517,6 +532,20 @@ def qgis_ver_mapa(ancho: int = 1400) -> Image:
     return Image(path=r["guardado"])
 
 
+def _plantilla(nombre: str | None, ext: str) -> str | None:
+    """Una plantilla por su ruta o por su nombre dentro del perfil privado."""
+    if not nombre or Path(nombre).exists():
+        return nombre
+    perfil = perfil_estilo()
+    if perfil:
+        base = Path(nombre).stem.lower()
+        for f in sorted(perfil.rglob(f"*{ext}")):
+            if f.stem.lower() == base:
+                return str(f)
+    nota = "" if perfil else "; define CHASKI_PERFIL con tu carpeta de plantillas"
+    raise FileNotFoundError(f"No encuentro la plantilla '{nombre}'{nota}")
+
+
 @herramienta("QGIS: crear layout", "crea")
 def qgis_crear_layout(
     nombre: str,
@@ -532,7 +561,10 @@ def qgis_crear_layout(
     grilla: bool = True,
     escala: float | None = None,
 ) -> dict:
-    """Crea un layout con mapa, título, leyenda, escala, norte y grilla. Con 'plantilla' (.qpt) usa tu diseño propio."""
+    """Crea un layout con mapa, título, leyenda, escala, norte y grilla. Con 'plantilla' (.qpt) usa tu diseño propio:
+    una ruta o solo el nombre de una plantilla del perfil privado (CHASKI_PERFIL), por ejemplo 'mi_a4_vertical'.
+    leyenda = capas que van en la leyenda, en ese orden."""
+    plantilla = _plantilla(plantilla, ".qpt")
     return puentes.qgis(
         "crear_layout",
         nombre=nombre,

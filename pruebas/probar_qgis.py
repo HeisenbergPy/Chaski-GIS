@@ -83,6 +83,10 @@ paso(
     "estilo pendiente cortes", "estilo", capa="Pendiente", tipo="raster_color", rampa="RdYlGn", invertir=True, cortes=[0, 5, 15, 30, 45, 90]
 )
 paso("etiquetas", "etiquetas", capa="litologia", campo=texto)
+paso("centroides", "ejecutar_algoritmo", algoritmo="native:centroids", parametros={"INPUT": "litologia"}, nombre="puntos")
+paso("puntos en rombo", "estilo", capa="puntos", tipo="simple", color="#0b2e6e", color_borde="#ffffff", grosor=3, forma="rombo")
+paso("forma no válida", "estilo", esperar_error="forma", capa="puntos", tipo="simple", forma="hexagono")
+paso("etiquetas con letra", "etiquetas", capa="puntos", campo=texto, letra="Arial", negrita=True, tamano=8)
 paso(
     "calculadora en copia",
     "actualizar_campo",
@@ -114,6 +118,17 @@ vista = paso("vista sin ventana", "exportar_vista", ruta=os.path.join(salida, "v
 if not os.path.getsize(vista.get("guardado", os.devnull)):
     fallas.append("vista vacía")
     print("FALLA vista vacía")
+paso("vista a 200 ppp", "exportar_vista", ruta=os.path.join(salida, "vista_200.png"), ancho=900, dpi=200)
+# plantilla genérica de prueba (pruebas/datos): textos por id, leyenda filtrada y ordenada, escala y grilla ajustadas
+paso(
+    "layout desde plantilla",
+    "crear_layout",
+    nombre="Desde plantilla",
+    titulo="Prueba con plantilla",
+    plantilla=os.path.join(os.path.dirname(os.path.abspath(__file__)), "datos", "plantilla_prueba.qpt"),
+    leyenda=["fallas", "litologia"],
+)
+paso("exportar layout de plantilla", "exportar_layout", nombre="Desde plantilla", ruta=os.path.join(salida, "plantilla.png"), dpi=60)
 paso("python bloqueado", "ejecutar_python", esperar_error="desactivado", codigo="resultado = 1")
 paso("guardar como", "proyecto_archivo", accion="guardar_como", ruta=os.path.join(salida, "prueba.qgz"))
 paso("guardar encima (bloqueado)", "proyecto_archivo", accion="guardar", esperar_error="forzar")

@@ -620,8 +620,19 @@ def ejecutar_algoritmo(algoritmo, parametros=None, cargar=True, nombre=None):
 
 
 # ---------------------------------------------------------------------------------------------- simbología
-def _simbolo(l, color=None, color_borde=None, grosor=None):
+FORMAS = {"circulo": "Circle", "cuadrado": "Square", "rombo": "Diamond", "triangulo": "Triangle", "estrella": "Star", "cruz": "Cross2"}
+
+
+def _simbolo(l, color=None, color_borde=None, grosor=None, forma=None):
     s = QgsSymbol.defaultSymbol(l.geometryType())
+    if forma and "Marker" in type(s).__name__:
+        if forma not in FORMAS:
+            raise ValueError(f"forma: {', '.join(FORMAS)}")
+        with contextlib.suppress(Exception):
+            from qgis.core import QgsSimpleMarkerSymbolLayerBase as M
+
+            nombre = FORMAS[forma]
+            s.symbolLayer(0).setShape(getattr(M, nombre) if hasattr(M, nombre) else _enum(f"Qgis.MarkerShape.{nombre}"))
     if color:
         s.setColor(QColor(color))
     capa_s = s.symbolLayer(0)
@@ -698,6 +709,7 @@ def estilo(
     colores=None,
     invertir=False,
     archivo_estilo=None,
+    forma=None,
 ):
     l = _capa(capa)
     if tipo == "archivo":
@@ -711,7 +723,7 @@ def estilo(
         if tipo == "simple":
             from qgis.core import QgsSingleSymbolRenderer
 
-            l.setRenderer(QgsSingleSymbolRenderer(_simbolo(l, color, color_borde, grosor)))
+            l.setRenderer(QgsSingleSymbolRenderer(_simbolo(l, color, color_borde, grosor, forma)))
         elif tipo == "categorizado":
             i = l.fields().indexOf(campo)
             if i < 0:
@@ -724,19 +736,19 @@ def estilo(
             cats = []
             for k, v in enumerate(vals):
                 c = (colores or {}).get(str(_val(v))) or r.color(k / max(1, len(vals) - 1)).name()
-                cats.append(QgsRendererCategory(v, _simbolo(l, c, color_borde, grosor), str(_val(v))))
+                cats.append(QgsRendererCategory(v, _simbolo(l, c, color_borde, grosor, forma), str(_val(v))))
             if len(vals) < len(todos):  # vacíos: gris neutro al final de la leyenda, nunca un color de la rampa
                 c = (colores or {}).get("Sin dato") or "#d9d9d9"
-                cats.append(QgsRendererCategory(None, _simbolo(l, c, color_borde, grosor), "Sin dato"))
+                cats.append(QgsRendererCategory(None, _simbolo(l, c, color_borde, grosor, forma), "Sin dato"))
             l.setRenderer(QgsCategorizedSymbolRenderer(campo, cats))
         elif tipo == "graduado":
             r = QgsGraduatedSymbolRenderer(campo)
-            r.setSourceSymbol(_simbolo(l, None, color_borde, grosor))
+            r.setSourceSymbol(_simbolo(l, None, color_borde, grosor, forma))
             rampa_obj = _rampa(rampa or "Viridis", invertir)
             if cortes:
                 c = sorted(float(x) for x in cortes)
                 for k in range(len(c) - 1):
-                    s = _simbolo(l, rampa_obj.color(k / max(1, len(c) - 2)).name(), color_borde, grosor)
+                    s = _simbolo(l, rampa_obj.color(k / max(1, len(c) - 2)).name(), color_borde, grosor, forma)
                     r.addClassRange(
                         QgsRendererRange(c[k], c[k + 1], s, f"{_numero(c[k], c[-1] - c[0])} - {_numero(c[k + 1], c[-1] - c[0])}")
                     )
@@ -766,7 +778,10 @@ def estilo(
         prov = l.dataProvider()
         _suavizar(l)
         if tipo == "sombreado":
-            l.setRenderer(QgsHillshadeRenderer(prov, 1, 315.0, 45.0))
+            sombra = QgsHillshadeRenderer(prov, 1, 315.0, 45.0)
+            with contextlib.suppress(AttributeError):
+                sombra.setMultiDirectional(True)  # luz desde varias direcciones: relieve más legible, sin laderas negras
+            l.setRenderer(sombra)
         elif tipo in ("raster_color", "simple"):
             s = prov.bandStatistics(1)
             mn, mx = s.minimumValue, s.maximumValue
@@ -805,7 +820,7 @@ def estilo(
     return {"capa": l.name(), "simbologia": tipo}
 
 
-def etiquetas(capa, campo, tamano=9, color="#222222", halo=True, activar=True):
+def etiquetas(capa, campo, tamano=9, color="#222222", halo=True, activar=True, letra=None, negrita=False):
     l = _capa(capa, "vector")
     if not activar:
         l.setLabelsEnabled(False)
@@ -815,7 +830,9 @@ def etiquetas(capa, campo, tamano=9, color="#222222", halo=True, activar=True):
     s.fieldName = campo
     s.isExpression = l.fields().indexOf(campo) < 0
     f = QgsTextFormat()
-    f.setFont(QFont("Arial"))
+    fuente = QFont(letra or "Arial")
+    fuente.setBold(bool(negrita))
+    f.setFont(fuente)
     f.setSize(float(tamano))
     f.setColor(QColor(color))
     if halo:
@@ -828,7 +845,10 @@ def etiquetas(capa, campo, tamano=9, color="#222222", halo=True, activar=True):
     l.setLabeling(QgsVectorLayerSimpleLabeling(s))
     l.setLabelsEnabled(True)
     l.triggerRepaint()
-    return {"etiquetas": True, "campo": campo}
+    r = {"etiquetas": True, "campo": campo}
+    if letra and QFont(letra).exactMatch() is False and letra.lower() not in QFont(letra).family().lower():
+        r["aviso"] = f"La letra '{letra}' no está instalada; QGIS usará una parecida"
+    return r
 
 
 # ------------------------------------------------------------------------------------------------ vista
@@ -893,7 +913,7 @@ def organizar(capa, visible=None, posicion=None, quitar=False, renombrar=None):
     return _resumen(l)
 
 
-def exportar_vista(ruta, ancho=1400, alto=None):
+def exportar_vista(ruta, ancho=1400, alto=None, dpi=None):
     c = _lienzo()
     from qgis.core import QgsMapRendererParallelJob, QgsMapSettings
 
@@ -913,6 +933,8 @@ def exportar_vista(ruta, ancho=1400, alto=None):
         w, h = ext.width(), ext.height()
     alto = int(alto) if alto else int(ancho * h / max(1e-9, w))
     ms.setOutputSize(QSize(int(ancho), alto))
+    if dpi:  # símbolos y textos en su tamaño real (mm y puntos) para esa resolución
+        ms.setOutputDpi(float(dpi))
     job = QgsMapRendererParallelJob(ms)
     job.start()
     job.waitForFinished()
@@ -1028,23 +1050,37 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
         ext = QgsCoordinateTransform(capa_ext.crs(), p.crs(), p).transformBoundingBox(capa_ext.extent())
     elif iface:
         ext = iface.mapCanvas().extent()
+    elif _VISTA["extension"] is not None:  # sin ventana: la última vista pedida con qgis_zoom
+        ext = QgsRectangle(_VISTA["extension"])
     if ext is not None:
         ext.scale(1.05)
         mapa.zoomToExtent(ext)
     if escala:
         mapa.setScale(float(escala))
-    textos = {"titulo": titulo, "subtitulo": subtitulo, "autor": autor, "fuente": fuente}
+    textos = {"titulo": titulo, "subtitulo": subtitulo, "autor": autor, "fuente": fuente, "sistema": p.crs().authid()}
     if plantilla:
         from qgis.core import QgsLayoutItemLabel as L
 
         for it in lay.items():
-            if isinstance(it, L) and it.id() in textos and textos[it.id()]:
-                it.setText(textos[it.id()])
+            if isinstance(it, L) and it.id() in textos:
+                if textos[it.id()]:
+                    it.setText(textos[it.id()])
+                elif it.text().strip().lower() == it.id():  # marcador sin valor: no se imprime
+                    it.setText("")
         for it in lay.items():
             if isinstance(it, QgsLayoutItemLegend):
                 it.setLinkedMap(mapa)
+                _filtrar_leyenda(it, leyenda)
             if isinstance(it, QgsLayoutItemScaleBar):
                 it.setLinkedMap(mapa)
+                _ajustar_escala(it, mapa)
+        # la grilla de la plantilla conserva su estilo, pero su paso se ajusta a la zona nueva
+        with contextlib.suppress(Exception):
+            e = mapa.extent()
+            for gr in mapa.grids().asList():
+                paso = _paso_bonito(max(e.width(), e.height()) / 5)
+                gr.setIntervalX(paso)
+                gr.setIntervalY(paso)
     else:
         m = 10
         _texto(lay, titulo, m, 7, 18, True, ancho=W - 2 * m)
@@ -1057,16 +1093,7 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
         ley.setTitle("Leyenda")
         ley.setLinkedMap(mapa)
         lay.addLayoutItem(ley)
-        if leyenda:
-            ley.setAutoUpdateModel(False)
-            raiz = ley.model().rootGroup()
-            for n in list(raiz.findLayers()):
-                if n.layer() and n.layer().name() not in leyenda:
-                    n.parent().removeChildNode(n)
-        else:
-            with contextlib.suppress(AttributeError):
-                ley.setLegendFilterByMapEnabled(True)
-        _limpiar_leyenda(ley)
+        _filtrar_leyenda(ley, leyenda)
         g = 6 if grilla else 0
         if W > H:
             ley.attemptMove(QgsLayoutPoint(x0 + ancho_mapa + 4 + g, y0))
@@ -1129,10 +1156,32 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
     if iface:
         with contextlib.suppress(Exception):
             iface.openLayoutDesigner(lay)
+    if plantilla:
+        tamano, orientacion = f"{W:.0f} x {H:.0f} mm", ("horizontal" if W > H else "vertical")
     r = {"layout": nombre, "tamano": tamano, "orientacion": orientacion, "escala": round(mapa.scale())}
     if not plantilla:
         r["leyenda"] = {"cabe": cabe, "tamano_mm_y_letra": getattr(ley, "_chaski_tam", None)}
     return r
+
+
+def _filtrar_leyenda(ley, leyenda=None):
+    """Solo las capas pedidas, en el orden pedido; sin lista, las que se ven en el mapa."""
+    if leyenda:
+        ley.setAutoUpdateModel(False)
+        raiz = ley.model().rootGroup()
+        for n in list(raiz.findLayers()):
+            if n.layer() and n.layer().name() not in leyenda:
+                n.parent().removeChildNode(n)
+        for nombre in reversed(leyenda):  # orden pedido
+            n = next((x for x in raiz.findLayers() if x.layer() and x.layer().name() == nombre), None)
+            if n is not None and n.parent() is raiz:
+                clon = n.clone()
+                raiz.insertChildNode(0, clon)
+                raiz.removeChildNode(n)
+    else:
+        with contextlib.suppress(AttributeError):
+            ley.setLegendFilterByMapEnabled(True)
+    _limpiar_leyenda(ley)
 
 
 def _limpiar_leyenda(ley):
@@ -1187,6 +1236,25 @@ def _ajustar_leyenda(ley, ancho_max, alto_max):
         if t.height() <= alto_max and t.width() <= ancho_max:
             return True
     return False
+
+
+def _ajustar_escala(esc, mapa):
+    """Escala de plantilla: empieza en 0 y sus tramos se ajustan a la zona (más o menos un tercio del ancho del mapa)."""
+    with contextlib.suppress(Exception):
+        e = mapa.extent()
+        if _proy().crs().isGeographic():
+            return
+        n = max(1, esc.numberOfSegments())
+        esc.setNumberOfSegmentsLeft(0)
+        unidad = 0.0  # unidades del mapa por unidad de la escala (1000 si el mapa va en metros y la escala en km)
+        with contextlib.suppress(Exception):
+            from qgis.core import QgsUnitTypes
+
+            unidad = QgsUnitTypes.fromUnitToUnitFactor(esc.units(), _proy().crs().mapUnits())
+        if not unidad or unidad != unidad:  # escala en "unidades del mapa"
+            unidad = esc.mapUnitsPerScaleBarUnit() or 1.0
+        esc.setUnitsPerSegment(_paso_bonito(e.width() / unidad / 3 / n))
+        esc.update()
 
 
 def _paso_bonito(x):

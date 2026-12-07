@@ -6,6 +6,12 @@
 *Complementos > Administrar e instalar > Instalar a partir de ZIP*.
 
 ### Mejoras
+- Plantillas propias más completas: `qgis_crear_layout` acepta solo el nombre de una plantilla del perfil privado,
+  filtra y ordena la leyenda con `leyenda`, llena el texto `sistema` y ajusta la escala y la grilla de la plantilla a
+  la zona. Sin `capa_extension`, el layout usa la última vista pedida con `qgis_zoom`.
+- `qgis_etiquetas` permite elegir la letra (`letra`, `negrita`).
+- `qgis_estilo` permite elegir la forma de los puntos (`forma`: circulo, cuadrado, rombo, triangulo, estrella o cruz).
+- El sombreado usa luz desde varias direcciones: relieve más legible, sin laderas negras.
 - `qgis_proyecto` cambia el sistema de coordenadas del proyecto (`accion="crs"`), sin necesidad de código libre.
 - `qgis_zoom` y `qgis_ver_mapa` funcionan también con QGIS sin ventana (servidores y pruebas automáticas).
 - Los DEM y sombreados se dibujan con remuestreo bilineal: sin escalones ni rayas al acercar.

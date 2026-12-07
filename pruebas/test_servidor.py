@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 from chaski_gis import server
 
 GRUPOS = ("chaski_", "estilo_", "datos_", "web_", "qgis_", "arcgis_")
@@ -71,3 +73,17 @@ def test_cli_version(capsys, monkeypatch):
     monkeypatch.setattr("sys.argv", ["chaski-gis", "--version"])
     server.main()
     assert "Chaski GIS by AndeanX" in capsys.readouterr().out
+
+
+def test_plantilla_por_nombre_del_perfil(tmp_path, monkeypatch):
+    from chaski_gis import server
+
+    (tmp_path / "sub").mkdir()
+    q = tmp_path / "sub" / "Mi_A4.qpt"
+    q.write_text("<Layout/>", encoding="utf-8")
+    monkeypatch.setenv("CHASKI_PERFIL", str(tmp_path))
+    assert server._plantilla("mi_a4", ".qpt") == str(q)
+    assert server._plantilla(str(q), ".qpt") == str(q)
+    assert server._plantilla(None, ".qpt") is None
+    with pytest.raises(FileNotFoundError):
+        server._plantilla("otra", ".qpt")
