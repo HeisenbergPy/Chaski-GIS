@@ -161,7 +161,7 @@ def capacidades(herramientas: list[str]) -> dict:
         ),
         "raster_": (
             "Rasters sin abrir programas: pendiente, sombreado, índices espectrales, recorte, reclasificación, "
-            "estadísticas por zonas, perfiles"
+            "estadísticas por zonas, perfiles y secciones geológicas con buzamientos"
         ),
         "web_": (
             "Datos de internet: catálogo del Perú y el mundo, servicios ArcGIS REST y WMS, Sentinel-2, Landsat, DEM, "

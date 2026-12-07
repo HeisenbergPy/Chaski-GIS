@@ -57,7 +57,7 @@ from qgis.PyQt.QtCore import QSettings, QSize, QTimer
 from qgis.PyQt.QtGui import QColor, QFont
 from qgis.PyQt.QtXml import QDomDocument
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 TIPOS_CAPA = {"source", "vector", "raster", "layer", "multilayer", "mesh", "pointcloud", "vectortile"}
 EXT_RASTER = {".tif", ".tiff", ".img", ".vrt", ".asc", ".jp2", ".nc", ".hdf", ".dem", ".bil", ".hgt", ".grd", ".sid", ".ecw"}
 DRIVERS = {
@@ -208,6 +208,17 @@ def _tipo_campo(tipo):
 
 
 def _rampa(nombre=None, invertir=False):
+    if nombre and "#" in nombre:  # rampa propia: colores separados por comas, de menor a mayor
+        from qgis.core import QgsGradientColorRamp, QgsGradientStop
+
+        cols = [QColor(c.strip()) for c in nombre.split(",") if c.strip()]
+        if len(cols) < 2 or not all(c.isValid() for c in cols):
+            raise ValueError("Rampa propia: al menos dos colores válidos, p. ej. '#2d6a4f,#f1e3c6,#8d6e63,#ffffff'")
+        paradas = [QgsGradientStop(k / (len(cols) - 1), c) for k, c in enumerate(cols[1:-1], start=1)]
+        r = QgsGradientColorRamp(cols[0], cols[-1], False, paradas)
+        if invertir:
+            r.invert()
+        return r
     estilo = QgsStyle.defaultStyle()
     r = estilo.colorRamp(nombre or "Spectral")
     if r is None:
@@ -310,8 +321,9 @@ def cargar_capa(ruta, nombre=None, capa=None, hoja=None, x=None, y=None, crs=Non
         subs = [s.name() for s in QgsProviderRegistry.instance().querySublayers(ruta)]
         if len(subs) > 40:
             raise ValueError(f"Tiene {len(subs)} capas; indica 'capa'. Algunas: {subs[:40]}")
-        for s in subs:
-            cargadas.append(QgsVectorLayer(f"{ruta}|layername={s}", s, "ogr"))
+        for s in subs:  # con un nombre pedido: ese nombre (y el de la subcapa si hay varias)
+            n = (nombre if len(subs) == 1 else f"{nombre} - {s}") if nombre else s
+            cargadas.append(QgsVectorLayer(f"{ruta}|layername={s}", n, "ogr"))
     else:
         cargadas.append(QgsVectorLayer(f"{ruta}|layername={capa}" if capa else ruta, capa or base, "ogr"))
     res, malas = [], []
@@ -922,10 +934,18 @@ def zoom(capa=None, bbox=None, crs="EPSG:4326"):
     return {"vista": [ext.xMinimum(), ext.yMinimum(), ext.xMaximum(), ext.yMaximum()], "crs": destino.authid()}
 
 
-def organizar(capa, visible=None, posicion=None, quitar=False, renombrar=None):
+def organizar(capa, visible=None, posicion=None, quitar=False, renombrar=None, grupo=None):
     l = _capa(capa)
     raiz = _proy().layerTreeRoot()
     nodo = raiz.findLayer(l.id())
+    if grupo and nodo and not quitar:  # mueve la capa a un grupo del árbol (se crea si no existe)
+        g = raiz.findGroup(grupo) or raiz.addGroup(grupo)
+        if nodo.parent() is not g:
+            clon = nodo.clone()
+            g.insertChildNode(int(posicion) if posicion is not None else len(g.children()), clon)
+            nodo.parent().removeChildNode(nodo)
+            nodo = clon
+            posicion = None
     if quitar:
         nombre = l.name()
         _proy().removeMapLayer(l.id())
@@ -1020,6 +1040,7 @@ def crear_layout(
     grilla=True,
     escala=None,
     marcos=None,
+    textos=None,
 ):
     capa_ext = _capa(capa_extension) if capa_extension else None  # valida antes de crear nada
     for cfg in (marcos or {}).values():
@@ -1033,7 +1054,7 @@ def crear_layout(
     antes = {l.name() for l in gestor.layouts()}
     try:
         return _crear_layout(
-            nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala, marcos
+            nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala, marcos, textos
         )
     except Exception:
         for l in list(gestor.layouts()):
@@ -1042,7 +1063,9 @@ def crear_layout(
         raise
 
 
-def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala, marcos=None):
+def _crear_layout(
+    nombre, titulo, capa_ext, tamano, orientacion, subtitulo, autor, fuente, plantilla, leyenda, grilla, escala, marcos=None, extra=None
+):
     p = _proy()
     gestor = p.layoutManager()
     base, k = nombre, 1
@@ -1102,6 +1125,7 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
         "autor": autor,
         "fuente": fuente,
         "sistema": f"{p.crs().description()} ({p.crs().authid()})",
+        **(extra or {}),  # cualquier otro texto de la plantilla, por su id
     }
     if plantilla:
         from qgis.core import QgsLayoutItemLabel as L

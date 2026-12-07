@@ -37,7 +37,8 @@ exporta, sin modificar nunca tus archivos originales.
 > **In English.** Chaski GIS is an MCP server that lets an AI assistant work with QGIS (live, through a local plugin),
 > ArcGIS Pro and ArcMap 10.x (through a persistent arcpy worker), your local geodata and public web sources: INGEMMET,
 > IGN, ANA, SENAMHI, CENEPRED, Copernicus DEM, Sentinel-2, ESA WorldCover and OpenStreetMap. It also works without
-> any GIS open (geoprocessing, format and coordinate conversion, terrain, spectral indices, geological profiles) and
+> any GIS open (geoprocessing, format and coordinate conversion, terrain, spectral indices, geological cross-sections
+> that project contacts and faults at depth with apparent dip from field measurements) and
 > acts as an advisor: step-by-step plans for 17 kinds of GIS work, project ideas and cartographic advice. Every result
 > is written to a new file and every download carries a citation note. Built by [Team AndeanX](https://andeanx.netlify.app) in Peru.
 
@@ -58,7 +59,7 @@ los servicios geográficos públicos.
 | | |
 |---|---|
 | **Te asesora** | Dile qué quieres lograr y arma el paso a paso con fuentes, herramientas y tipo de mapa; propone ideas de proyectos y te ayuda a decidir clases, colores, escala y formatos. |
-| **Sin abrir programas** | Geoprocesos, KML, KMZ, GPX y DXF, coordenadas GMS y UTM, gráficos, pendiente, NDVI, razones de bandas y perfiles geológicos directamente sobre tus archivos. |
+| **Sin abrir programas** | Geoprocesos, KML, KMZ, GPX y DXF, coordenadas GMS y UTM, gráficos, pendiente, NDVI, razones de bandas, perfiles y secciones geológicas con buzamientos directamente sobre tus archivos. |
 | **Tres programas, un solo lenguaje** | QGIS 3 y 4 en vivo, ArcGIS Pro (Python 3) y ArcMap 10.x (Python 2.7). Un `.mxd` se envía solo a ArcMap. |
 | **Datos oficiales del Perú** | Consulta directa a GEOCATMIN, IDEP, SNIRH, SENAMHI y SIGRID, recortada a tu zona y guardada en SHP o TIF. |
 | **Datos globales** | Copernicus DEM, Sentinel-2, Landsat, WorldCover y OpenStreetMap, sin descargar escenas completas. |
@@ -104,6 +105,15 @@ mapa de ubicación y detalle satelital. A la izquierda lo exporta QGIS; a la der
   <img src="recursos/canete-qgis-pro.jpg" alt="El mismo mapa A3 exportado por QGIS y por ArcGIS Pro" width="900">
 </p>
 
+**Secciones geológicas de un punto a otro.** Pídele *hazme una sección geológica de A a B* y Chaski baja el relieve
+y la geología, corta las unidades, proyecta cada contacto en profundidad con el buzamiento aparente de tus medidas de
+campo (o del que le indiques por unidad), marca las fallas que cruza, deja los depósitos cuaternarios como un manto
+delgado y entrega PNG, SVG editable y la tabla de contactos. En este ejemplo los buzamientos son ilustrativos.
+
+<p align="center">
+  <img src="recursos/seccion-geologica.jpg" alt="Sección geológica A-A' en Cañete generada por Chaski GIS" width="900">
+</p>
+
 Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL` y se piden por su nombre
 (sección [7](#7-configuración)). El ejemplo se puede reproducir con
 [`docs/demo/cordillera_blanca.py`](docs/demo/cordillera_blanca.py).
@@ -111,6 +121,13 @@ Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL
 # **3. Instalación**
 
 ---
+<p align="center">
+  <a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-instalacion.mp4">
+    <img src="recursos/instalacion.jpg" alt="Video de instalación de Chaski GIS paso a paso" width="640">
+  </a><br>
+  <sub><a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-instalacion.mp4">Mira la instalación completa (2:13): requisitos, servidor, complemento de QGIS, verificación y un mapa de prueba</a></sub>
+</p>
+
 **Requisitos**
 
 | Componente | Versión | Necesario para |
@@ -183,7 +200,7 @@ El complemento también puede copiarse desde [`qgis_plugin/chaski_gis`](qgis_plu
 # **4. Herramientas**
 
 ---
-77 herramientas en siete grupos. Cada una declara si solo lee, si crea archivos nuevos o si puede modificar algo, para
+78 herramientas en siete grupos. Cada una declara si solo lee, si crea archivos nuevos o si puede modificar algo, para
 que el cliente pida confirmación solo cuando corresponde.
 
 | Grupo | N.º | Ejemplos de pedidos |
@@ -222,6 +239,7 @@ que el cliente pida confirmación solo cuando corresponde.
 | `raster_indice` | NDVI, NDWI, NBR, SAVI, EVI y razones de bandas para óxidos de hierro y arcillas |
 | `raster_recortar`, `raster_reclasificar` | Recorte, reproyección y clases con hectáreas por clase |
 | `raster_estadisticas`, `raster_perfil` | Estadísticas por polígono y perfil A-A' con la geología que corta |
+| `raster_seccion_geologica` | Sección geológica A-A': contactos y fallas en profundidad con el buzamiento aparente de tus medidas; PNG, SVG y CSV |
 | `web_geocodificar` | Ubica un lugar por su nombre: bbox en grados y zona UTM |
 | `web_buscar_fuentes` | Catálogo de fuentes por tema y región |
 | `web_explorar_arcgis` | Servicios, capas y campos de un servidor ArcGIS REST |
@@ -325,7 +343,7 @@ se puede pedir por su nombre (`plantilla="mi_a4_vertical"`) y `estilo_perfil` li
 ---
 ```
 src/chaski_gis/          Servidor MCP
-  server.py              77 herramientas, recetas, recursos y línea de comandos
+  server.py              78 herramientas, recetas, recursos y línea de comandos
   nucleo.py              Registro, anotaciones y carpetas permitidas
   locales.py             Lectura, comparación, unión y conversión de datos locales
   web.py                 Catálogo, ArcGIS REST, WMS, STAC, DEM, WorldCover, OSM y descargas

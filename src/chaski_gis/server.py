@@ -22,7 +22,7 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import Icon
 
-from . import CREDITO, __version__, analisis, asesor, locales, puentes, raster, web
+from . import CREDITO, __version__, analisis, asesor, locales, puentes, raster, seccion, web
 from .config import carpeta_descargas, conexion_qgis, perfil_estilo
 from .nucleo import ARCHIVO_LOG, carpetas_permitidas, registrador
 
@@ -454,6 +454,55 @@ def raster_perfil(
     return raster.perfil(dem, puntos, crs, ruta_linea, muestras, geologia, campo_geologia, exageracion, titulo, salida)
 
 
+@herramienta("Sección geológica A-A'", "crea")
+def raster_seccion_geologica(
+    dem: str,
+    puntos: list[list[float]],
+    geologia: str,
+    campo_geologia: str,
+    crs: str = "EPSG:4326",
+    estructuras: str | None = None,
+    campo_buzamiento: str | None = None,
+    campo_direccion: str | None = None,
+    campo_rumbo: str | None = None,
+    buzamientos: dict[str, list[float]] | None = None,
+    fallas: str | None = None,
+    ancho_banda: float = 1000.0,
+    profundidad: float | None = None,
+    exageracion: float = 1.0,
+    colores: dict[str, str] | None = None,
+    titulo: str | None = None,
+    salida: str | None = None,
+    cobertura: list[str] | None = None,
+) -> dict:
+    """Sección geológica interpretativa entre A y A' (puntos en crs): topografía, unidades que corta, contactos y
+    fallas proyectados en profundidad con el BUZAMIENTO APARENTE. Los buzamientos salen de tus medidas (estructuras:
+    capa de puntos con buzamiento y dirección de buzamiento, o rumbo con la regla de la mano derecha, dentro de
+    ancho_banda metros de la línea) o de buzamientos = {'unidad': [buzamiento, dirección]}. Sin dato, el contacto va
+    vertical y punteado. Los depósitos cuaternarios (o los de 'cobertura') van como manto delgado. exageracion = 1 para no
+    deformar los buzamientos. Sale PNG, SVG editable y CSV de contactos."""
+    return seccion.seccion(
+        dem,
+        puntos,
+        geologia,
+        campo_geologia,
+        crs,
+        estructuras,
+        campo_buzamiento,
+        campo_direccion,
+        campo_rumbo,
+        buzamientos,
+        fallas,
+        ancho_banda,
+        profundidad,
+        exageracion,
+        colores,
+        titulo,
+        salida,
+        cobertura=cobertura,
+    )
+
+
 # ================================================================================================== web
 @herramienta("Ubicar un lugar", "lee_web")
 def web_geocodificar(lugar: str, pais: str | None = "pe", limite: int = 5) -> dict:
@@ -666,7 +715,8 @@ def qgis_estilo(
     modo: str | None = None,
 ) -> dict:
     """Simbología: tipo = simple, categorizado, graduado, raster_color, sombreado o archivo (.qml/.sld).
-    rampa = nombre de rampa de QGIS (Spectral, Viridis, RdYlGn, Blues...); colores = {valor: '#hex'} para categorías,
+    rampa = nombre de rampa de QGIS (Spectral, Viridis, RdYlGn, Blues...) o colores propios separados por comas
+    ('#2d6a4f,#f1e3c6,#8d6e63,#ffffff', de menor a mayor); colores = {valor: '#hex'} para categorías,
     y la leyenda sigue ese orden. En puntos: grosor = tamaño en mm y forma = circulo, cuadrado, rombo, triangulo,
     estrella o cruz. modo = multiplicar (un sombreado sobre la geología), pantalla, superponer o normal."""
     return puentes.qgis(
@@ -716,10 +766,16 @@ def qgis_zoom(capa: str | None = None, bbox: list[float] | None = None, crs: str
 
 @herramienta("QGIS: organizar capas", "cambia")
 def qgis_organizar(
-    capa: str, visible: bool | None = None, posicion: int | None = None, quitar: bool = False, renombrar: str | None = None
+    capa: str,
+    visible: bool | None = None,
+    posicion: int | None = None,
+    quitar: bool = False,
+    renombrar: str | None = None,
+    grupo: str | None = None,
 ) -> dict:
-    """Muestra u oculta, mueve (0 = arriba), renombra o quita una capa del proyecto (el archivo no se borra)."""
-    return puentes.qgis("organizar", capa=capa, visible=visible, posicion=posicion, quitar=quitar, renombrar=renombrar)
+    """Muestra u oculta, mueve (0 = arriba), renombra o quita una capa del proyecto (el archivo no se borra). grupo =
+    la pone en un grupo del árbol de capas (se crea si no existe), para dejar el proyecto ordenado."""
+    return puentes.qgis("organizar", capa=capa, visible=visible, posicion=posicion, quitar=quitar, renombrar=renombrar, grupo=grupo)
 
 
 @herramienta("QGIS: exportar capa", "crea")
@@ -764,6 +820,7 @@ def qgis_crear_layout(
     grilla: bool = True,
     escala: float | None = None,
     marcos: dict[str, dict] | None = None,
+    textos: dict[str, str] | None = None,
 ) -> dict:
     """Crea un layout con mapa, título, leyenda, escala, norte y grilla. Con 'plantilla' (.qpt) usa tu diseño propio:
     una ruta o solo el nombre de una plantilla del perfil privado (CHASKI_PERFIL), por ejemplo 'mi_a4_vertical'.
@@ -771,7 +828,7 @@ def qgis_crear_layout(
     marcos (con plantilla): mapas secundarios por su id, p. ej. {"ubicacion": {"capas": ["Departamentos"],
     "capa": "Departamentos", "crs": "EPSG:4326", "muestra": "mapa"}, "detalle": {"capas": ["Imagen"], "bbox": [...],
     "escala": 30000}}. capas = las que se ven en ese mapa; muestra = dibuja como recuadro el encuadre de otro mapa;
-    fondo = color de fondo del mapa (p. ej. '#bfe3f5' para el mar)."""
+    fondo = color de fondo del mapa (p. ej. '#bfe3f5' para el mar). textos = {id del texto en la plantilla: texto nuevo}."""
     plantilla = _plantilla(plantilla, ".qpt")
     return puentes.qgis(
         "crear_layout",
@@ -788,6 +845,7 @@ def qgis_crear_layout(
         grilla=grilla,
         escala=escala,
         marcos=marcos,
+        textos=textos,
     )
 
 
@@ -1072,7 +1130,7 @@ GUIA = """# Guía rápida de Chaski GIS by AndeanX
 - ArcGIS: las herramientas arcgis_* sirven para Pro y ArcMap 10.x (un .mxd siempre va a ArcMap).
 - Asesor: chaski_recomendar (paso a paso de un trabajo), chaski_ideas (proyectos) y chaski_consejo (decisiones).
 - Sin programas abiertos: datos_geoproceso, datos_convertir (KML, KMZ, GPX, DXF), datos_coordenadas, datos_grafico,
-  raster_terreno, raster_indice, raster_reclasificar, raster_estadisticas y raster_perfil.
+  raster_terreno, raster_indice, raster_reclasificar, raster_estadisticas, raster_perfil y raster_seccion_geologica.
 """
 
 
@@ -1125,6 +1183,19 @@ def receta_idea(tema: str = "", nivel: str = "", tiempo: str = "") -> str:
 1. Usa chaski_ideas para proponerme de 3 a 5 ideas con su pregunta y producto.
 2. Compáralas en una tabla corta: datos que necesitan, dificultad, tiempo y qué tan vistoso queda el resultado.
 3. Recomiéndame una y explica por qué; si la acepto, arma el plan con chaski_recomendar."""
+
+
+@mcp.prompt(name="seccion_geologica", title="Sección geológica A-A' con buzamientos")
+def receta_seccion(zona: str, desde: str = "", hasta: str = "", datos_estructurales: str = "") -> str:
+    """Sección geológica interpretativa con la geología de INGEMMET, fallas y tus buzamientos."""
+    return f"""Haz una sección geológica en {zona}{f" de {desde}" if desde else ""}{f" a {hasta}" if hasta else ""}.
+1. Ubica los extremos (web_geocodificar o mis coordenadas) y propón una línea perpendicular al rumbo de las capas si no
+   te la doy; dime su rumbo y largo.
+2. Baja el DEM (web_dem) y la geología 50k y las fallas de GEOCATMIN (web_descargar_arcgis) con margen.
+3. Usa mis datos estructurales {datos_estructurales or "(si no tengo, pregúntame un buzamiento por unidad)"} y explica qué
+   buzamiento aparente sale en cada contacto.
+4. Corre raster_seccion_geologica con exageración 1 y dame el PNG, el SVG para editar y la tabla de contactos; avísame de
+   los contactos sin dato y de cómo mejorarla."""
 
 
 @mcp.prompt(name="perfil_geologico", title="Perfil topográfico y geológico A-A'")

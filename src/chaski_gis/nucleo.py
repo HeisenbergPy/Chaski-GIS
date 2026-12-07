@@ -59,6 +59,8 @@ PARAMETROS_RUTA = (
     "capa_corte",
     "datos",
     "bandas",
+    "estructuras",
+    "fallas",
 )
 
 

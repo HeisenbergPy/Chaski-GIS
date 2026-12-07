@@ -207,6 +207,21 @@ flujos:
     consejos: ["Indica la exageración vertical", "Para buzamientos usa exageración 1 (sin exagerar)"]
     errores: ["Perfil sin escala vertical"]
 
+  - id: seccion_geologica
+    titulo: Sección geológica con buzamientos
+    palabras: [seccion geologica, sección geológica, corte geologico, corte geológico, buzamiento, buzamientos, estructural, pliegue, anticlinal, sinclinal, rumbo, contactos en profundidad, seccion, sección]
+    para: "Sección interpretativa A-A' con las unidades proyectadas en profundidad según el buzamiento aparente de tus datos estructurales y las fallas que corta"
+    fuentes: [copernicus-dem, geocatmin]
+    pasos:
+      - {hacer: "Definir A y A', idealmente perpendicular al rumbo de las capas", herramientas: [web_geocodificar, datos_coordenadas, datos_crear]}
+      - {hacer: "DEM, geología 50k y fallas de la zona con margen", herramientas: [web_dem, web_explorar_arcgis, web_descargar_arcgis]}
+      - {hacer: "Tus medidas estructurales (buzamiento y dirección) desde Excel o GPS", herramientas: [datos_leer, datos_tabla_a_puntos, datos_convertir]}
+      - {hacer: "Sección con buzamientos aparentes, fallas y unidades en profundidad (PNG, SVG y CSV)", herramientas: [raster_seccion_geologica]}
+      - {hacer: "Línea A-A' en el mapa geológico", herramientas: [qgis_cargar, qgis_etiquetas, arcgis_agregar_capas]}
+    mapa: {tipo: "Sección con exageración vertical 1", colores: "los mismos de las unidades del mapa geológico"}
+    consejos: ["Traza la sección perpendicular al rumbo: así el buzamiento aparente se parece al real", "Usa exageración 1; si exageras, los buzamientos se ven más empinados", "Con medidas a menos de 1 km de la línea la proyección es más confiable"]
+    errores: ["Proyectar buzamientos reales en una sección oblicua", "Exagerar la vertical y leer los ángulos como reales"]
+
   - id: mapa_censal
     titulo: Mapa temático con datos censales o estadísticos
     palabras: [poblacion, población, censo, inei, densidad, pobreza, coropletas, choropleth, distritos, indicadores, estadistica, estadística, viviendas]

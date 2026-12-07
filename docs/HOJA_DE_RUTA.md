@@ -10,7 +10,7 @@
 - QGIS sin ventana (zoom y vista), CRS del proyecto sin código libre, sombreados suaves y ejemplo de la Cordillera Blanca.
 
 ## Hecho (v0.2, diciembre de 2026)
-- 77 herramientas en siete grupos.
+- 78 herramientas en siete grupos.
 - Asesor: chaski_recomendar (paso a paso de 17 tipos de trabajo), chaski_ideas (proyectos y tesis), chaski_consejo
   (clases, colores, escala, proyección, formatos) y chaski_capacidades (qué hace y qué no).
 - Sin programas abiertos: geoprocesos vectoriales, crear capas desde coordenadas, KML, KMZ, GPX y DXF, conversión de

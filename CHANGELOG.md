@@ -1,5 +1,23 @@
 # Novedades de Chaski GIS by AndeanX
 
+## 0.2.1 (diciembre de 2026)
+
+**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.2.1.zip` de esta página y, en QGIS, entra a
+*Complementos > Administrar e instalar > Instalar a partir de ZIP*.
+
+- `raster_seccion_geologica` (nuevo): sección geológica interpretativa entre dos puntos. Proyecta cada contacto y cada
+  falla en profundidad con el buzamiento aparente de tus medidas estructurales (o del que indiques por unidad), deja
+  los depósitos cuaternarios como un manto delgado, marca como inferidos los contactos bajo cobertura, colorea por edad
+  y entrega PNG, SVG editable y la tabla de contactos. El asesor la recomienda con el flujo *Sección geológica con
+  buzamientos* y la receta `seccion_geologica`.
+- `qgis_estilo` acepta una rampa de colores propia (`rampa='#2d6a4f,#f1e3c6,#8d6e63,#ffffff'`), p. ej. para tintas
+  hipsométricas en el relieve.
+- `qgis_organizar` pone capas en grupos del árbol de capas (`grupo='Ubicación'`), para entregar proyectos ordenados.
+- `qgis_crear_layout` acepta `textos` para llenar el título, el autor y los demás campos de la plantilla en un paso.
+- Una capa de un GeoPackage se carga con el nombre que le pidas.
+- Ícono nuevo con el emblema oficial de Chaski GIS.
+- Video de instalación paso a paso en el README.
+
 ## 0.2.0 (diciembre de 2026)
 
 **Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.2.0.zip` de esta página y, en QGIS, entra a

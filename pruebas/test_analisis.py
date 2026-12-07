@@ -265,3 +265,62 @@ def test_geocodificar_arma_bbox(monkeypatch):
     r = web.geocodificar("Cañete")
     assert r["lugares"][0]["bbox"] == [-76.6, -13.3, -76.2, -12.9]
     assert r["lugares"][0]["utm_sugerido"] == "EPSG:32718"
+
+
+# --------------------------------------------------------------------------------------------- sección geológica
+def test_buzamiento_aparente_y_rumbo():
+    from chaski_gis.seccion import buzamiento_aparente, rumbo_texto
+
+    assert buzamiento_aparente(45, 90, 90) == (pytest.approx(45), 1)  # capa que baja hacia A'
+    assert buzamiento_aparente(45, 270, 90) == (pytest.approx(45), -1)  # baja hacia A
+    ap, _ = buzamiento_aparente(45, 150, 90)  # 60° oblicua: tan(ap) = tan(45) * cos(60)
+    assert ap == pytest.approx(math.degrees(math.atan(0.5)), abs=0.01)
+    assert rumbo_texto(45) == "N 45° E" and rumbo_texto(200) == "S 20° O"
+
+
+def test_seccion_geologica_con_medidas_y_falla(dem_plano, capas, tmp_path):
+    from chaski_gis import seccion
+
+    pol, _ = capas
+    est = gpd.GeoDataFrame({"buz": [45.0], "dir_buz": [90.0]}, geometry=[Point(300290, 8600260)], crs=UTM)
+    ep = tmp_path / "estructuras.gpkg"
+    est.to_file(ep, driver="GPKG")
+    from shapely.geometry import LineString
+
+    fl = gpd.GeoDataFrame({"nombre": ["Falla Prueba"]}, geometry=[LineString([(300450, 8600000), (300450, 8600500)])], crs=UTM)
+    fp = tmp_path / "fallas.gpkg"
+    fl.to_file(fp, driver="GPKG")
+    # las dos unidades de 'capas' se tocan en x = 301000; la sección cruza ese contacto
+    poligono = gpd.GeoDataFrame(
+        {"UNIDAD": ["Js-chi", "Ki-at"]}, geometry=[box(300000, 8600000, 300300, 8600500), box(300300, 8600000, 300600, 8600500)], crs=UTM
+    )
+    gp = tmp_path / "geo2.gpkg"
+    poligono.to_file(gp, driver="GPKG")
+    r = seccion.seccion(
+        str(dem_plano),
+        [[300010, 8600250], [300590, 8600250]],
+        str(gp),
+        "UNIDAD",
+        crs=UTM,
+        estructuras=str(ep),
+        fallas=str(fp),
+        salida=str(tmp_path / "sec"),
+    )
+    assert r["rumbo"] == "N 90° E" and r["contactos"] == 1 and r["medidas_usadas"] == 1
+    t = pd.read_csv(r["csv"])
+    assert t.loc[0, "buzamiento_aparente"] == pytest.approx(45) and t.loc[0, "baja_hacia"] == "A'"
+    assert r["fallas_cortadas"][0]["nombre"] == "Falla Prueba"
+    assert (tmp_path / "sec.png").exists() and (tmp_path / "sec.svg").exists()
+    sin = seccion.seccion(str(dem_plano), [[300010, 8600250], [300590, 8600250]], str(gp), "UNIDAD", crs=UTM, salida=str(tmp_path / "sec2"))
+    assert "aviso" in sin
+    con_unidad = seccion.seccion(
+        str(dem_plano),
+        [[300010, 8600250], [300590, 8600250]],
+        str(gp),
+        "UNIDAD",
+        crs=UTM,
+        buzamientos={"Ki-at": [30, 270]},
+        salida=str(tmp_path / "sec3"),
+    )
+    assert pd.read_csv(con_unidad["csv"]).loc[0, "baja_hacia"] == "A"
+    assert seccion.familia("KP-to/gd") == "intrusivo" and seccion.familia("Ki-sa") == "K" and seccion.es_cobertura("Qh-al")
