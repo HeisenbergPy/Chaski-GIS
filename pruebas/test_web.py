@@ -1,4 +1,5 @@
 """Partes de web.py que no necesitan internet: zonas, conversión de Esri JSON, nombres y catálogo."""
+
 import httpx
 import pytest
 from shapely.geometry import shape
@@ -65,3 +66,8 @@ def test_buscar_fuentes_sin_tildes():
     r = web.buscar_fuentes("geologia")
     assert r["total"] >= 1 and r["fuentes"][0]["id"] == "geocatmin"
     assert web.buscar_fuentes("elevación")["total"] >= 1
+
+
+def test_motivo_overpass_legible():
+    html = "<html><p><strong>Error</strong>: runtime error: rate_limited. Please check /api/status </p></html>"
+    assert "rate_limited" in web._motivo_overpass(httpx.Response(200, text=html))

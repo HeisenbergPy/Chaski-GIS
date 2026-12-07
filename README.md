@@ -17,7 +17,8 @@
 ![Licencia](https://img.shields.io/badge/licencia-Apache%202.0-f2a93b)
 
 **Desarrollado por:** Team AndeanX<br>
-**Versión:** 0.1.0 (diciembre de 2026), probada en Windows 11 con QGIS 3.44 y 4.2, ArcGIS Pro 3.6 y ArcMap 10.8
+**Versión:** 0.1.0 (diciembre de 2026), probada en Windows 11 con QGIS 3.44 y 4.2, ArcGIS Pro 3.6 y ArcMap 10.8<br>
+**Novedades:** [`CHANGELOG.md`](CHANGELOG.md)
 
 > **In English.** Chaski GIS is an MCP (Model Context Protocol) server that lets you work with QGIS, ArcGIS Pro,
 > ArcMap 10.x, your local geodata and public web data sources from a chat with Claude. It drives a live QGIS session
@@ -50,7 +51,7 @@ ejecuta en QGIS, ArcGIS Pro o ArcMap, con datos reales y sin tocar tus originale
 | **La web** (`web_*`) | 10 | "baja la geología 50k de INGEMMET de esta zona", "¿qué fuentes hay de lluvia?", "busca imágenes Sentinel-2 de mayo sin nubes", "baja el DEM de 30 m en UTM 17S", "trae los ríos y vías de OpenStreetMap" |
 | **QGIS en vivo** (`qgis_*`) | 23 | "carga el WMS de SENAMHI", "saca la pendiente del DEM", "colorea la litología por unidad", "arma un layout A4 con leyenda, escala, norte y grilla y expórtalo en PDF" |
 | **ArcGIS Pro y ArcMap** (`arcgis_*`) | 11 | "corre un Buffer de 200 m a las fallas", "¿qué capas tiene este .mxd?", "cámbiale el título al layout y expórtalo", "agrega estas capas al .aprx en una copia" |
-| **General** | 2 | estado de la conexión y tu perfil de estilo privado |
+| **General** | 3 | estado, diagnóstico completo de la instalación y tu perfil de estilo privado |
 
 Lo que distingue a Chaski GIS:
 
@@ -64,13 +65,20 @@ Lo que distingue a Chaski GIS:
 - **ArcMap también.** Los mismos comandos `arcgis_*` funcionan en ArcGIS Pro (Python 3) y en ArcMap 10.x (Python 2.7);
   un `.mxd` va solo a ArcMap.
 - **Rápido.** arcpy se carga una vez y queda listo: la primera orden tarda unos 20 s y las siguientes, menos de un segundo.
+  Si pasan 15 minutos sin usarlo, se cierra solo y libera la licencia.
+- **Recetas guiadas.** `mapa_de_mi_zona`, `unir_tablas` y `datos_de_mi_zona` llevan a Claude paso a paso por los
+  trabajos más comunes; el catálogo de fuentes y una guía rápida están disponibles como recursos (`chaski://fuentes`,
+  `chaski://guia`).
+- **Claro con tus permisos.** Cada herramienta avisa si solo lee, si crea archivos nuevos o si puede quitar algo, para
+  que Claude pida confirmación solo cuando corresponde.
 
 <details>
-<summary><b>Las 53 herramientas</b></summary>
+<summary><b>Las 54 herramientas</b></summary>
 
 | Herramienta | Qué hace |
 |---|---|
 | `chaski_estado` | Versión, conexión con QGIS, ArcGIS Pro y ArcMap encontrados, carpetas y perfil |
+| `chaski_diagnostico` | Revisa la instalación completa y dice qué arreglar |
 | `estilo_perfil` | Plantillas y estilos de tu perfil privado |
 | `datos_explorar` | Datos geográficos de una carpeta: vectores, rásteres, tablas, geodatabases y proyectos |
 | `datos_leer` | Campos, filas, CRS, extensión y muestra de un archivo |
@@ -112,41 +120,63 @@ Lo que distingue a Chaski GIS:
 # **3. Instalación**
 
 ---
-Se necesita Windows, `git` y [uv](https://docs.astral.sh/uv/). uv instala Python 3.12 y las librerías (GDAL viene
-dentro de `pyogrio` y `rasterio`, no hay que instalar nada aparte).
+Se necesita Windows y [uv](https://docs.astral.sh/uv/) (`winget install astral-sh.uv`). uv instala Python 3.12 y las
+librerías; GDAL viene dentro de `pyogrio` y `rasterio`, así que no hay que instalar nada aparte.
+
+**1. Servidor MCP.** Primero descarga todo una vez (tarda un par de minutos, luego queda en caché):
+
+```bash
+uvx --from git+https://github.com/HeisenbergPy/Chaski-GIS chaski-gis --version
+```
+
+Y regístralo en **Claude Code** para todos tus proyectos:
+
+```bash
+claude mcp add chaski-gis -s user -- uvx --from git+https://github.com/HeisenbergPy/Chaski-GIS chaski-gis
+```
+
+En **Claude Desktop**, agrégalo en `claude_desktop_config.json` y reinicia la app:
+
+```json
+{
+  "mcpServers": {
+    "chaski-gis": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/HeisenbergPy/Chaski-GIS", "chaski-gis"]
+    }
+  }
+}
+```
+
+**2. Complemento de QGIS.** Descarga `chaski_gis_qgis_v0.1.0.zip` de la página de
+[Releases](https://github.com/HeisenbergPy/Chaski-GIS/releases) y, en QGIS, entra a *Complementos > Administrar e
+instalar > Instalar a partir de ZIP*. Luego pulsa el botón de Chaski GIS en la barra; en su menú puedes marcar
+*Conectar al abrir QGIS*.
+
+**3. ArcGIS Pro y ArcMap.** No necesitan nada extra: Chaski GIS encuentra el Python de ArcGIS Pro (`propy.bat`) y el de
+ArcMap (`C:\Python27\ArcGIS10.x`). Si están en otra ruta, usa `CHASKI_ARCGIS_PYTHON` o `CHASKI_ARCMAP_PYTHON`.
+
+**4. Comprobar.** Pídele a Claude *"haz un diagnóstico de Chaski GIS"* o corre en la terminal:
+
+```bash
+uvx --from git+https://github.com/HeisenbergPy/Chaski-GIS chaski-gis diagnostico
+```
+
+<details>
+<summary><b>Instalar desde el código (para desarrollar)</b></summary>
 
 ```bash
 git clone https://github.com/HeisenbergPy/Chaski-GIS.git
 cd Chaski-GIS
 uv venv --python 3.12
-uv pip install -e .
-```
-
-**Claude Code.** Registra el servidor para todos tus proyectos:
-
-```bash
+uv pip install -e ".[pruebas]"
 claude mcp add chaski-gis -s user -- "C:/ruta/a/Chaski-GIS/.venv/Scripts/chaski-gis.exe"
 ```
 
-**Claude Desktop.** Agrégalo en `claude_desktop_config.json` y reinicia la app:
+El complemento se puede copiar directo de [`qgis_plugin/chaski_gis`](qgis_plugin/chaski_gis) a
+`%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins` (o `QGIS4` en QGIS 4).
 
-```json
-{
-  "mcpServers": {
-    "chaski-gis": { "command": "C:/ruta/a/Chaski-GIS/.venv/Scripts/chaski-gis.exe" }
-  }
-}
-```
-
-**QGIS.** Copia la carpeta [`qgis_plugin/chaski_gis`](qgis_plugin/chaski_gis) en la carpeta de complementos de tu
-perfil (`%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins`, o `QGIS4` en QGIS 4), actívalo en
-*Complementos > Administrar e instalar* y pulsa el botón de Chaski GIS en la barra. En su menú puedes marcar
-*Conectar al abrir QGIS*.
-
-**ArcGIS Pro y ArcMap.** No necesitan nada extra: Chaski GIS encuentra el Python de ArcGIS Pro (`propy.bat`) y el de
-ArcMap (`C:\Python27\ArcGIS10.x`). Si están en otra ruta, usa `CHASKI_ARCGIS_PYTHON` o `CHASKI_ARCMAP_PYTHON`.
-
-Para comprobar que todo está bien, pídele a Claude: *"¿cuál es el estado de Chaski GIS?"*.
+</details>
 
 # **4. Seguridad**
 
@@ -156,9 +186,11 @@ Para comprobar que todo está bien, pídele a Claude: *"¿cuál es el estado de 
 - **El canal con QGIS no sale de tu PC.** Escucha solo en 127.0.0.1 y pide una clave que se crea al conectar.
 - **Descargas limpias.** Solo se aceptan formatos de datos (nada de programas ni scripts), los ZIP se extraen sin
   rutas que salgan de la carpeta y con un tope de tamaño.
+- **Carpetas permitidas (opcional).** Con `CHASKI_CARPETAS` Chaski GIS solo lee y escribe en las carpetas que indiques.
 - **Código libre apagado.** `qgis_python` y `arcgis_python` vienen desactivados; se activan a mano en el menú del
   complemento o con `CHASKI_PERMITIR_PYTHON=1`.
-- **Sin telemetría.** Chaski GIS no envía nada a ningún servidor propio.
+- **Sin telemetría.** Chaski GIS no envía nada a ningún servidor propio. Cada orden queda anotada solo en tu PC, en
+  `~/.chaski_gis/chaski_gis.log`.
 
 # **5. Configuración**
 
@@ -167,9 +199,12 @@ Para comprobar que todo está bien, pídele a Claude: *"¿cuál es el estado de 
 |---|---|
 | `CHASKI_DESCARGAS` | Carpeta de descargas (por defecto `Documentos\Chaski_GIS\descargas`) |
 | `CHASKI_PERFIL` | Carpeta con tu perfil de estilo privado: plantillas `.qpt` y `.pagx`, estilos `.qml` y `.lyrx` |
+| `CHASKI_CARPETAS` | Carpetas donde se permite leer y escribir, separadas por `;` (sin definir: toda la PC) |
 | `CHASKI_PERMITIR_PYTHON` | `1` para permitir código arcpy libre |
+| `CHASKI_ARCGIS_INACTIVO` | Minutos sin uso antes de cerrar arcpy y liberar la licencia (por defecto 15) |
 | `CHASKI_ARCGIS_PYTHON` | Ruta a `propy.bat` si ArcGIS Pro no está en la ruta normal |
 | `CHASKI_ARCMAP_PYTHON` | Ruta al `python.exe` de ArcMap si no está en `C:\Python27` |
+| `CHASKI_LOG` | Archivo del registro de órdenes (por defecto `~/.chaski_gis/chaski_gis.log`) |
 | `EARTHDATA_TOKEN`, `OPENTOPOGRAPHY_KEY` | Claves gratuitas propias (también en `~/.chaski_gis/claves.json`) |
 
 **Tu diseño es tuyo.** El código es abierto, pero las plantillas de tus mapas no tienen por qué serlo. Guárdalas en una
@@ -203,7 +238,8 @@ semana en GitHub Actions para saber si algún servicio dejó de responder.
 ---
 ```
 src/chaski_gis/        servidor MCP
-  server.py            las 53 herramientas
+  server.py            las 54 herramientas, recetas y recursos
+  nucleo.py            anuncios de cada herramienta, registro y carpetas permitidas
   locales.py           tus datos: leer, comparar, unir, actualizar, convertir
   web.py               catálogo, ArcGIS REST, WMS, STAC, DEM, WorldCover, OSM y descargas
   puentes.py           conexión con QGIS y trabajadores arcpy persistentes
@@ -225,8 +261,9 @@ uv pip install pytest
 ```
 
 Las pruebas automáticas cubren los datos locales, las reglas de seguridad, la lectura de servicios, el registro de
-herramientas y el trabajador arcpy (con un arcpy simulado, así corren en cualquier PC). GitHub Actions las corre en
-cada cambio.
+herramientas, una conversación completa por el protocolo MCP y el trabajador arcpy (con un arcpy simulado, así corren
+en cualquier PC). GitHub Actions revisa el estilo del código y corre las pruebas en cada cambio, y cada lunes
+comprueba que las fuentes de datos sigan respondiendo.
 
 La prueba de punta a punta con QGIS levanta QGIS sin ventana y ejecuta 32 órdenes reales (carga, Processing, estilos,
 calculadora, layout, exportación y bloqueos de seguridad):

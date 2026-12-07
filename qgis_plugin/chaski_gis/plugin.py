@@ -1,5 +1,6 @@
 # Chaski GIS by AndeanX. Copyright (C) 2026 Team AndeanX. GPLv2+.
 """Botón y menú del complemento: conectar o desconectar, conectar al abrir QGIS y permitir código Python."""
+
 import os
 
 from qgis.core import Qgis
@@ -92,9 +93,12 @@ class ChaskiPlugin:
 
     def _permitir_python(self, v):
         if v:
-            r = QMessageBox.question(self.iface.mainWindow(), "Chaski GIS",
-                                     "Esto permite que el asistente ejecute código Python dentro de QGIS.\n"
-                                     "Actívalo solo si confías en lo que le pides. ¿Activar?")
+            r = QMessageBox.question(
+                self.iface.mainWindow(),
+                "Chaski GIS",
+                "Esto permite que el asistente ejecute código Python dentro de QGIS.\n"
+                "Actívalo solo si confías en lo que le pides. ¿Activar?",
+            )
             try:
                 si = QMessageBox.StandardButton.Yes
             except AttributeError:
@@ -107,12 +111,15 @@ class ChaskiPlugin:
         QSettings().setValue(CLAVE + "permitir_python", bool(v))
 
     def _acerca(self):
-        QMessageBox.information(self.iface.mainWindow(), "Chaski GIS by AndeanX",
-                                f"Chaski GIS {comandos.VERSION}\nby AndeanX\n\n"
-                                "El chaski era el mensajero del Tawantinsuyu: llevaba la información de un lugar a otro.\n"
-                                "Este complemento conecta QGIS con el asistente a través del servidor MCP de Chaski GIS.\n\n"
-                                f"Conexión local (solo esta PC): {CARPETA / 'conexion.json'}\n"
-                                "Licencia GPLv2+. Copyright 2026 Team AndeanX.")
+        QMessageBox.information(
+            self.iface.mainWindow(),
+            "Chaski GIS by AndeanX",
+            f"Chaski GIS {comandos.VERSION}\nby AndeanX\n\n"
+            "El chaski era el mensajero del Tawantinsuyu: llevaba la información de un lugar a otro.\n"
+            "Este complemento conecta QGIS con el asistente a través del servidor MCP de Chaski GIS.\n\n"
+            f"Conexión local (solo esta PC): {CARPETA / 'conexion.json'}\n"
+            "Licencia GPLv2+. Copyright 2026 Team AndeanX.",
+        )
 
     def _aviso(self, texto, nivel):
         self.iface.messageBar().pushMessage("Chaski GIS", texto, level=nivel, duration=6)

@@ -3,6 +3,7 @@
 Funciona sin QGIS ni ArcGIS abiertos (usa GDAL a través de pyogrio y rasterio). Nunca modifica los archivos de origen:
 cada resultado se guarda como archivo nuevo.
 """
+
 from __future__ import annotations
 
 import datetime as dt
@@ -55,6 +56,7 @@ def explorar(carpeta: str, recursivo: bool = True, maximo: int = 400) -> dict:
                 if suf == ".gdb":
                     try:
                         import pyogrio
+
                         capas = [str(c[0]) for c in pyogrio.list_layers(h)]
                     except Exception as e:  # noqa: BLE001
                         capas = [f"(no se pudo leer: {e})"]
@@ -105,6 +107,7 @@ def leer_df(ruta: str, capa: str | None = None, hoja: str | None = None, filas: 
     if suf in {".xlsx", ".xlsm", ".xls", ".ods"}:
         return pd.read_excel(p, sheet_name=hoja if hoja is not None else 0, nrows=filas)
     import geopandas as gpd
+
     kw = {"layer": capa} if capa else {}
     if filas:
         kw["max_features"] = filas
@@ -145,16 +148,27 @@ def leer(ruta: str, capa: str | None = None, hoja: str | None = None, filas: int
     if suf in {".xlsx", ".xlsm", ".xls", ".ods"}:
         hojas = pd.ExcelFile(p).sheet_names
         df = leer_df(str(p), hoja=hoja or hojas[0])
-        return {"tipo": "tabla Excel", "hojas": hojas, "hoja_leida": hoja or hojas[0], "filas": len(df),
-                "campos": {c: str(t) for c, t in df.dtypes.items()}, "muestra": _vista(df, filas)}
+        return {
+            "tipo": "tabla Excel",
+            "hojas": hojas,
+            "hoja_leida": hoja or hojas[0],
+            "filas": len(df),
+            "campos": {c: str(t) for c, t in df.dtypes.items()},
+            "muestra": _vista(df, filas),
+        }
     if suf in {".csv", ".txt", ".tsv"}:
         df = leer_df(str(p))
         r = {"tipo": "tabla CSV", "filas": len(df), "campos": {c: str(t) for c, t in df.dtypes.items()}, "muestra": _vista(df, filas)}
-        xy = [c for c in df.columns if str(c).lower() in {"x", "y", "este", "norte", "lon", "lat", "longitud", "latitud", "longitude", "latitude", "e", "n"}]
+        xy = [
+            c
+            for c in df.columns
+            if str(c).lower() in {"x", "y", "este", "norte", "lon", "lat", "longitud", "latitud", "longitude", "latitude", "e", "n"}
+        ]
         if xy:
             r["posibles_coordenadas"] = xy
         return r
     import pyogrio
+
     if p.is_dir() or suf in {".gpkg", ".gdb", ".sqlite"}:
         capas = [str(c[0]) for c in pyogrio.list_layers(p)]
         if capa is None and len(capas) != 1:
@@ -165,26 +179,46 @@ def leer(ruta: str, capa: str | None = None, hoja: str | None = None, filas: int
     crs = info.get("crs")
     return {
         "tipo": "capa vectorial" if info.get("geometry_type") else "tabla",
-        "capa": capa, "elementos": int(info["features"]), "geometria": info.get("geometry_type"), "crs": crs,
+        "capa": capa,
+        "elementos": int(info["features"]),
+        "geometria": info.get("geometry_type"),
+        "crs": crs,
         "extension": [round(float(x), 6) for x in info["total_bounds"]] if info.get("total_bounds") is not None else None,
-        "campos": dict(zip(info["fields"].tolist(), [str(t) for t in info["dtypes"]])),
-        "codificacion": info.get("encoding"), "muestra": _vista(gdf, filas),
+        "campos": dict(zip(info["fields"].tolist(), [str(t) for t in info["dtypes"]], strict=False)),
+        "codificacion": info.get("encoding"),
+        "muestra": _vista(gdf, filas),
     }
 
 
 def _info_raster(p: Path) -> dict:
     import rasterio
+
     with rasterio.open(p) as r:
         bandas = []
         for i in range(1, min(r.count, 12) + 1):
             # estadística sobre una vista reducida para no leer todo el archivo
             f = max(1, int(max(r.width, r.height) / 1500))
             a = r.read(i, out_shape=(max(1, r.height // f), max(1, r.width // f)), masked=True)
-            bandas.append({"banda": i, "tipo": r.dtypes[i - 1], "min": _json_seguro(a.min()), "max": _json_seguro(a.max()),
-                           "media": _json_seguro(round(float(a.mean()), 4)) if a.count() else None})
-        return {"tipo": "raster", "crs": str(r.crs) if r.crs else None, "ancho": r.width, "alto": r.height, "bandas": r.count,
-                "resolucion": [abs(r.res[0]), abs(r.res[1])], "extension": list(r.bounds), "nodata": _json_seguro(r.nodata),
-                "estadisticas_aprox": bandas}
+            bandas.append(
+                {
+                    "banda": i,
+                    "tipo": r.dtypes[i - 1],
+                    "min": _json_seguro(a.min()),
+                    "max": _json_seguro(a.max()),
+                    "media": _json_seguro(round(float(a.mean()), 4)) if a.count() else None,
+                }
+            )
+        return {
+            "tipo": "raster",
+            "crs": str(r.crs) if r.crs else None,
+            "ancho": r.width,
+            "alto": r.height,
+            "bandas": r.count,
+            "resolucion": [abs(r.res[0]), abs(r.res[1])],
+            "extension": list(r.bounds),
+            "nodata": _json_seguro(r.nodata),
+            "estadisticas_aprox": bandas,
+        }
 
 
 # -------------------------------------------------------------------------------------------- claves y uniones
@@ -208,8 +242,18 @@ def _claves(serie: pd.Series, norm: bool, ceros: bool) -> pd.Series:
     return serie.map(lambda v: normalizar(v, ceros)) if norm else serie.map(lambda v: None if pd.isna(v) else v)
 
 
-def comparar_claves(ruta_a: str, campo_a: str, ruta_b: str, campo_b: str, capa_a=None, hoja_a=None, capa_b=None, hoja_b=None,
-                    normalizar_claves: bool = True, quitar_ceros: bool = False) -> dict:
+def comparar_claves(
+    ruta_a: str,
+    campo_a: str,
+    ruta_b: str,
+    campo_b: str,
+    capa_a=None,
+    hoja_a=None,
+    capa_b=None,
+    hoja_b=None,
+    normalizar_claves: bool = True,
+    quitar_ceros: bool = False,
+) -> dict:
     """Antes de unir: cuántas claves coinciden, cuáles no y si hay duplicados."""
     a = leer_df(ruta_a, capa=capa_a, hoja=hoja_a)
     b = leer_df(ruta_b, capa=capa_b, hoja=hoja_b)
@@ -222,10 +266,15 @@ def comparar_claves(ruta_a: str, campo_a: str, ruta_b: str, campo_b: str, capa_a
     sin_a = sorted(map(str, sa - sb))
     sin_b = sorted(map(str, sb - sa))
     res = {
-        "filas_a": len(a), "filas_b": len(b), "claves_coinciden": len(sa & sb),
-        "filas_a_que_se_uniran": int(ka.isin(sb).sum()), "filas_a_sin_pareja": int((~ka.isin(sb)).sum()),
-        "ejemplos_solo_en_a": sin_a[:15], "ejemplos_solo_en_b": sin_b[:15],
-        "claves_duplicadas_en_b": len(dup), "ejemplos_duplicados_b": [str(x) for x in dup[:10]],
+        "filas_a": len(a),
+        "filas_b": len(b),
+        "claves_coinciden": len(sa & sb),
+        "filas_a_que_se_uniran": int(ka.isin(sb).sum()),
+        "filas_a_sin_pareja": int((~ka.isin(sb)).sum()),
+        "ejemplos_solo_en_a": sin_a[:15],
+        "ejemplos_solo_en_b": sin_b[:15],
+        "claves_duplicadas_en_b": len(dup),
+        "ejemplos_duplicados_b": [str(x) for x in dup[:10]],
         "normalizado": normalizar_claves,
     }
     if not normalizar_claves:
@@ -286,9 +335,22 @@ def _salida_por_defecto(ruta: str, sufijo: str, ext: str | None = None) -> str:
     return str(p.with_name(f"{p.stem}_{sufijo}{e}"))
 
 
-def unir(ruta_capa: str, campo: str, ruta_tabla: str, campo_tabla: str, campos: list[str] | None = None, salida: str | None = None,
-         capa=None, hoja=None, capa_tabla=None, hoja_tabla=None, normalizar_claves: bool = True, quitar_ceros: bool = False,
-         prefijo: str = "", solo_coincidentes: bool = False) -> dict:
+def unir(
+    ruta_capa: str,
+    campo: str,
+    ruta_tabla: str,
+    campo_tabla: str,
+    campos: list[str] | None = None,
+    salida: str | None = None,
+    capa=None,
+    hoja=None,
+    capa_tabla=None,
+    hoja_tabla=None,
+    normalizar_claves: bool = True,
+    quitar_ceros: bool = False,
+    prefijo: str = "",
+    solo_coincidentes: bool = False,
+) -> dict:
     """Une los campos de una tabla (Excel, CSV, DBF u otra capa) a una capa o tabla, por un campo clave."""
     a = leer_df(ruta_capa, capa=capa, hoja=hoja)
     b = leer_df(ruta_tabla, capa=capa_tabla, hoja=hoja_tabla)
@@ -315,15 +377,34 @@ def unir(ruta_capa: str, campo: str, ruta_tabla: str, campo_tabla: str, campos: 
     r = r.drop(columns="_k_")
     if hasattr(a, "crs"):
         import geopandas as gpd
+
         r = gpd.GeoDataFrame(r, geometry="geometry", crs=a.crs)
     g = guardar(r, salida or _salida_por_defecto(ruta_capa, "unido"))
-    return {**g, "filas": len(r), "filas_unidas": unidos, "filas_sin_pareja": len(a) - unidos,
-            "campos_agregados": list(renombre.values()), "claves_repetidas_en_tabla_ignoradas": dup}
+    return {
+        **g,
+        "filas": len(r),
+        "filas_unidas": unidos,
+        "filas_sin_pareja": len(a) - unidos,
+        "campos_agregados": list(renombre.values()),
+        "claves_repetidas_en_tabla_ignoradas": dup,
+    }
 
 
-def actualizar(ruta_capa: str, campo: str, ruta_tabla: str, campo_tabla: str, columnas: dict[str, str], salida: str | None = None,
-               capa=None, hoja=None, capa_tabla=None, hoja_tabla=None, solo_vacios: bool = False, normalizar_claves: bool = True,
-               quitar_ceros: bool = False) -> dict:
+def actualizar(
+    ruta_capa: str,
+    campo: str,
+    ruta_tabla: str,
+    campo_tabla: str,
+    columnas: dict[str, str],
+    salida: str | None = None,
+    capa=None,
+    hoja=None,
+    capa_tabla=None,
+    hoja_tabla=None,
+    solo_vacios: bool = False,
+    normalizar_claves: bool = True,
+    quitar_ceros: bool = False,
+) -> dict:
     """Actualiza valores de una capa con los de otra tabla. columnas = {campo_destino: campo_origen}.
 
     Si el campo destino no existe, se crea. Con solo_vacios=True solo rellena celdas vacías.
@@ -353,13 +434,19 @@ def actualizar(ruta_capa: str, campo: str, ruta_tabla: str, campo_tabla: str, co
         a.loc[distinto, destino] = nuevo[distinto]
         cambios[destino] = int(distinto.sum())
     g = guardar(a, salida or _salida_por_defecto(ruta_capa, "actualizado"))
-    return {**g, "valores_cambiados": cambios, "campos_creados": creados, "filas_con_pareja": int(ka.isin(b.index).sum()),
-            "filas_sin_pareja": int((~ka.isin(b.index)).sum())}
+    return {
+        **g,
+        "valores_cambiados": cambios,
+        "campos_creados": creados,
+        "filas_con_pareja": int(ka.isin(b.index).sum()),
+        "filas_sin_pareja": int((~ka.isin(b.index)).sum()),
+    }
 
 
 def tabla_a_puntos(ruta_tabla: str, x: str, y: str, crs: str = "EPSG:4326", salida: str | None = None, hoja: str | None = None) -> dict:
     """Convierte una tabla con coordenadas (Excel o CSV) en una capa de puntos."""
     import geopandas as gpd
+
     df = leer_df(ruta_tabla, hoja=hoja)
     for c in (x, y):
         if c not in df.columns:

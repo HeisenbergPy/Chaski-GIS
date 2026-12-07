@@ -4,6 +4,7 @@ QGIS: se conecta al complemento "Chaski GIS" que corre dentro de QGIS (solo 127.
 ArcGIS Pro y ArcMap 10.x: un trabajador arcpy persistente por programa (carga arcpy una sola vez, se reinicia solo si
 se cae y se corta si una orden se pasa del tiempo). Trabaja sobre archivos y copias de los proyectos.
 """
+
 from __future__ import annotations
 
 import atexit
@@ -14,6 +15,7 @@ import shutil
 import socket
 import subprocess
 import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -45,7 +47,7 @@ def qgis(cmd: str, timeout: float = 1800, **args):
                 if not parte:
                     break
                 buf += parte
-        except socket.timeout:
+        except TimeoutError:
             raise TimeoutError(f"QGIS no terminó '{cmd}' en {timeout:.0f} s (sigue trabajando; revisa QGIS)") from None
     if not buf:
         raise QGISNoConectado("QGIS cerró la conexión sin responder (¿se cerró QGIS o se desactivó Chaski?)")
@@ -67,6 +69,7 @@ def ruta_arcgis_pro() -> Path | None:
             return p
     try:
         import winreg
+
         with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\ESRI\ArcGISPro") as k:
             p = Path(winreg.QueryValueEx(k, "InstallDir")[0]) / "bin" / "Python" / "Scripts" / "propy.bat"
             if p.exists():
@@ -101,6 +104,19 @@ class Trabajador:
         self.cola: queue.Queue = queue.Queue()
         self.ruido: list[str] = []
         self.candado = threading.Lock()
+        self.ultimo_uso = 0.0
+        # sin uso por un rato se cierra solo: libera la licencia de ArcGIS y la memoria (CHASKI_ARCGIS_INACTIVO, minutos)
+        self.inactivo_max = float(os.environ.get("CHASKI_ARCGIS_INACTIVO", "15")) * 60
+        threading.Thread(target=self._vigilar, daemon=True).start()
+
+    def _vigilar(self):
+        while True:
+            time.sleep(min(30, max(1, self.inactivo_max / 4)))
+            if self.vivo() and time.time() - self.ultimo_uso > self.inactivo_max and self.candado.acquire(blocking=False):
+                try:
+                    self.cerrar()
+                finally:
+                    self.candado.release()
 
     def _iniciar(self, espera: float = 240):
         py = self.localizar()
@@ -109,8 +125,14 @@ class Trabajador:
         script = str(Path(__file__).with_name("arcgis_trabajador.py"))
         cmd = [str(py), "-u", script, "--servidor"]
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
-        self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
-                                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            env=env,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
         self.cola = queue.Queue()
         self.ruido = []
         threading.Thread(target=self._leer, args=(self.proc, self.cola), daemon=True).start()
@@ -123,7 +145,7 @@ class Trabajador:
             linea = crudo.decode("utf-8", "replace").rstrip("\r\n")
             if linea.startswith(MARCA):
                 try:
-                    cola.put(json.loads(linea[len(MARCA):]))
+                    cola.put(json.loads(linea[len(MARCA) :]))
                 except ValueError:
                     cola.put({"ok": False, "error": f"Respuesta ilegible: {linea[:300]}"})
             elif linea.strip():
@@ -146,6 +168,7 @@ class Trabajador:
 
     def llamar(self, cmd: str, timeout: float = 3600, **args):
         with self.candado:
+            self.ultimo_uso = time.time()
             for intento in (1, 2):
                 if not self.vivo():
                     self._iniciar()
@@ -159,6 +182,7 @@ class Trabajador:
                         raise
                     continue  # el proceso murió entre órdenes: se reinicia una vez
                 r = self._esperar(timeout)
+                self.ultimo_uso = time.time()
                 if not r.get("ok"):
                     raise RuntimeError(r.get("error", f"Error en {self.nombre}"))
                 return r["resultado"]
@@ -207,6 +231,8 @@ def arcgis_disponible() -> dict:
 
 def qgis_instalado() -> list[str]:
     raiz = Path(os.environ.get("ProgramFiles", r"C:\Program Files"))
-    return sorted(p.name for p in raiz.glob("QGIS*")) + (["OSGeo4W"] if Path(r"C:\OSGeo4W").exists() else []) + \
-        ([shutil.which("qgis")] if shutil.which("qgis") else [])
-
+    return (
+        sorted(p.name for p in raiz.glob("QGIS*"))
+        + (["OSGeo4W"] if Path(r"C:\OSGeo4W").exists() else [])
+        + ([shutil.which("qgis")] if shutil.which("qgis") else [])
+    )

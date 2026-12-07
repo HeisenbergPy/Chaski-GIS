@@ -3,19 +3,54 @@
 
 Reglas: nunca sobrescribir archivos (se usa un nombre libre), cambios de campos en copia por defecto, el código libre
 solo si el usuario lo activó en el menú del complemento."""
+
 import contextlib
 import io
 import os
 import unicodedata
 
 from qgis.core import (
-    Qgis, QgsApplication, QgsCategorizedSymbolRenderer, QgsColorRampShader, QgsCoordinateReferenceSystem,
-    QgsCoordinateTransform, QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsFeatureRequest, QgsField,
-    QgsGraduatedSymbolRenderer, QgsHillshadeRenderer, QgsLayoutExporter, QgsLayoutItemLabel, QgsLayoutItemLegend,
-    QgsLayoutItemMap, QgsLayoutItemPicture, QgsLayoutItemScaleBar, QgsLayoutPoint, QgsLayoutSize, QgsMapLayer,
-    QgsPalLayerSettings, QgsPrintLayout, QgsProcessingContext, QgsProcessingFeedback, QgsProject, QgsRasterLayer,
-    QgsRasterShader, QgsReadWriteContext, QgsRectangle, QgsRendererCategory, QgsRendererRange, QgsSingleBandPseudoColorRenderer,
-    QgsStyle, QgsSymbol, QgsTextBufferSettings, QgsTextFormat, QgsVectorFileWriter, QgsVectorLayer, QgsVectorLayerSimpleLabeling,
+    Qgis,
+    QgsApplication,
+    QgsCategorizedSymbolRenderer,
+    QgsColorRampShader,
+    QgsCoordinateReferenceSystem,
+    QgsCoordinateTransform,
+    QgsExpression,
+    QgsExpressionContext,
+    QgsExpressionContextUtils,
+    QgsFeatureRequest,
+    QgsField,
+    QgsGraduatedSymbolRenderer,
+    QgsHillshadeRenderer,
+    QgsLayoutExporter,
+    QgsLayoutItemLabel,
+    QgsLayoutItemLegend,
+    QgsLayoutItemMap,
+    QgsLayoutItemPicture,
+    QgsLayoutItemScaleBar,
+    QgsLayoutPoint,
+    QgsLayoutSize,
+    QgsMapLayer,
+    QgsPalLayerSettings,
+    QgsPrintLayout,
+    QgsProcessingContext,
+    QgsProcessingFeedback,
+    QgsProject,
+    QgsRasterLayer,
+    QgsRasterShader,
+    QgsReadWriteContext,
+    QgsRectangle,
+    QgsRendererCategory,
+    QgsRendererRange,
+    QgsSingleBandPseudoColorRenderer,
+    QgsStyle,
+    QgsSymbol,
+    QgsTextBufferSettings,
+    QgsTextFormat,
+    QgsVectorFileWriter,
+    QgsVectorLayer,
+    QgsVectorLayerSimpleLabeling,
     QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import QSettings, QSize
@@ -25,8 +60,18 @@ from qgis.PyQt.QtXml import QDomDocument
 VERSION = "0.1.0"
 TIPOS_CAPA = {"source", "vector", "raster", "layer", "multilayer", "mesh", "pointcloud", "vectortile"}
 EXT_RASTER = {".tif", ".tiff", ".img", ".vrt", ".asc", ".jp2", ".nc", ".hdf", ".dem", ".bil", ".hgt", ".grd", ".sid", ".ecw"}
-DRIVERS = {".shp": "ESRI Shapefile", ".gpkg": "GPKG", ".geojson": "GeoJSON", ".json": "GeoJSON", ".kml": "KML",
-           ".csv": "CSV", ".xlsx": "XLSX", ".dxf": "DXF", ".fgb": "FlatGeobuf", ".gml": "GML"}
+DRIVERS = {
+    ".shp": "ESRI Shapefile",
+    ".gpkg": "GPKG",
+    ".geojson": "GeoJSON",
+    ".json": "GeoJSON",
+    ".kml": "KML",
+    ".csv": "CSV",
+    ".xlsx": "XLSX",
+    ".dxf": "DXF",
+    ".fgb": "FlatGeobuf",
+    ".gml": "GML",
+}
 
 iface = None  # lo asigna el complemento
 
@@ -63,6 +108,7 @@ def _val(v):
         return None
     with contextlib.suppress(Exception):
         from qgis.PyQt.QtCore import QVariant
+
         if isinstance(v, QVariant):
             return None if v.isNull() else _val(v.value())
     if isinstance(v, (bool, int, float, str)):
@@ -118,8 +164,12 @@ def _agregar(capa, grupo=None, nombre=None):
 def _resumen(l):
     d = {"id": l.id(), "nombre": l.name(), "crs": l.crs().authid(), "fuente": l.source()[:400], "proveedor": l.providerType()}
     if isinstance(l, QgsVectorLayer):
-        d.update(tipo="vector", geometria=QgsWkbTypes.displayString(l.wkbType()), elementos=l.featureCount(),
-                 campos=[f.name() for f in l.fields()][:80])
+        d.update(
+            tipo="vector",
+            geometria=QgsWkbTypes.displayString(l.wkbType()),
+            elementos=l.featureCount(),
+            campos=[f.name() for f in l.fields()][:80],
+        )
     elif isinstance(l, QgsRasterLayer):
         d.update(tipo="raster", bandas=l.bandCount(), ancho=l.width(), alto=l.height())
     else:
@@ -133,14 +183,28 @@ def _resumen(l):
 def _tipo_campo(tipo):
     try:
         from qgis.PyQt.QtCore import QMetaType
-        t = {"texto": QMetaType.Type.QString, "entero": QMetaType.Type.Int, "entero64": QMetaType.Type.LongLong,
-             "decimal": QMetaType.Type.Double, "fecha": QMetaType.Type.QDate, "booleano": QMetaType.Type.Bool}[tipo]
+
+        t = {
+            "texto": QMetaType.Type.QString,
+            "entero": QMetaType.Type.Int,
+            "entero64": QMetaType.Type.LongLong,
+            "decimal": QMetaType.Type.Double,
+            "fecha": QMetaType.Type.QDate,
+            "booleano": QMetaType.Type.Bool,
+        }[tipo]
         QgsField("x", t)
         return t
     except (TypeError, AttributeError, ImportError):
         from qgis.PyQt.QtCore import QVariant
-        return {"texto": QVariant.String, "entero": QVariant.Int, "entero64": QVariant.LongLong, "decimal": QVariant.Double,
-                "fecha": QVariant.Date, "booleano": QVariant.Bool}[tipo]
+
+        return {
+            "texto": QVariant.String,
+            "entero": QVariant.Int,
+            "entero64": QVariant.LongLong,
+            "decimal": QVariant.Double,
+            "fecha": QVariant.Date,
+            "booleano": QVariant.Bool,
+        }[tipo]
 
 
 def _rampa(nombre=None, invertir=False):
@@ -164,6 +228,7 @@ def _enum(*rutas):
         try:
             partes = r.split(".")
             import qgis.core as qc
+
             obj = getattr(qc, partes[0])
             for p in partes[1:]:
                 obj = getattr(obj, p)
@@ -175,15 +240,24 @@ def _enum(*rutas):
 
 # ------------------------------------------------------------------------------------------------ proyecto
 def ping():
-    return {"chaski_gis": VERSION, "qgis": Qgis.version() if hasattr(Qgis, "version") else Qgis.QGIS_VERSION,
-            "proyecto": _proy().fileName() or "(sin guardar)", "codigo_libre": _python_permitido()}
+    return {
+        "chaski_gis": VERSION,
+        "qgis": Qgis.version() if hasattr(Qgis, "version") else Qgis.QGIS_VERSION,
+        "proyecto": _proy().fileName() or "(sin guardar)",
+        "codigo_libre": _python_permitido(),
+    }
 
 
 def proyecto():
     p = _proy()
-    r = {"archivo": p.fileName() or "(sin guardar)", "titulo": p.title(), "crs": p.crs().authid(),
-         "capas": [_resumen(l) for l in p.mapLayers().values()], "layouts": [l.name() for l in p.layoutManager().layouts()],
-         "cambios_sin_guardar": p.isDirty()}
+    r = {
+        "archivo": p.fileName() or "(sin guardar)",
+        "titulo": p.title(),
+        "crs": p.crs().authid(),
+        "capas": [_resumen(l) for l in p.mapLayers().values()],
+        "layouts": [l.name() for l in p.layoutManager().layouts()],
+        "cambios_sin_guardar": p.isDirty(),
+    }
     if iface:
         e = iface.mapCanvas().extent()
         r["vista"] = [e.xMinimum(), e.yMinimum(), e.xMaximum(), e.yMaximum()]
@@ -214,6 +288,7 @@ def cargar_capa(ruta, nombre=None, capa=None, hoja=None, x=None, y=None, crs=Non
         cargadas.append(QgsVectorLayer(f"{ruta}|layername={hoja}" if hoja else ruta, base, "ogr"))
     elif (ext in {".gpkg", ".gdb", ".sqlite"} or os.path.isdir(ruta)) and not capa:
         from qgis.core import QgsProviderRegistry
+
         subs = [s.name() for s in QgsProviderRegistry.instance().querySublayers(ruta)]
         if len(subs) > 40:
             raise ValueError(f"Tiene {len(subs)} capas; indica 'capa'. Algunas: {subs[:40]}")
@@ -237,19 +312,29 @@ def cargar_capa(ruta, nombre=None, capa=None, hoja=None, x=None, y=None, crs=Non
 
 def cargar_servicio(tipo, url, capa=None, nombre=None, crs=None, grupo=None):
     from urllib.parse import quote
+
     n = nombre or capa or tipo
     if tipo == "wms":
-        l = QgsRasterLayer(f"contextualWMSLegend=0&crs={crs or 'EPSG:4326'}&dpiMode=7&format=image/png&layers={capa}&styles=&url={url}", n, "wms")
+        l = QgsRasterLayer(
+            f"contextualWMSLegend=0&crs={crs or 'EPSG:4326'}&dpiMode=7&format=image/png&layers={capa}&styles=&url={url}", n, "wms"
+        )
     elif tipo == "xyz":
         l = QgsRasterLayer(f"type=xyz&url={quote(url, safe=':/{}')}&zmax=19&zmin=0", n, "wms")
     elif tipo == "wfs":
-        l = QgsVectorLayer(f"pagingEnabled='true' restrictToRequestBBOX='1' typename='{capa}' url='{url}' version='auto'"
-                           + (f" srsname='{crs}'" if crs else ""), n, "WFS")
+        l = QgsVectorLayer(
+            f"pagingEnabled='true' restrictToRequestBBOX='1' typename='{capa}' url='{url}' version='auto'"
+            + (f" srsname='{crs}'" if crs else ""),
+            n,
+            "WFS",
+        )
     elif tipo == "arcgis_feature":
         l = QgsVectorLayer(f"url='{url.rstrip('/')}'", n, "arcgisfeatureserver")
     elif tipo == "arcgis_map":
-        l = QgsRasterLayer(f"format='PNG32' layer='{capa if capa is not None else ''}' url='{url.rstrip('/')}'" + (f" crs='{crs}'" if crs else ""),
-                           n, "arcgismapserver")
+        l = QgsRasterLayer(
+            f"format='PNG32' layer='{capa if capa is not None else ''}' url='{url.rstrip('/')}'" + (f" crs='{crs}'" if crs else ""),
+            n,
+            "arcgismapserver",
+        )
     else:
         raise ValueError("tipo: wms, wfs, xyz, arcgis_feature o arcgis_map")
     if not l.isValid():
@@ -272,8 +357,17 @@ def info_capa(capa):
         d["bandas_detalle"] = []
         for b in range(1, min(l.bandCount(), 12) + 1):
             s = prov.bandStatistics(b)
-            d["bandas_detalle"].append({"banda": b, "nombre": l.bandName(b), "min": s.minimumValue, "max": s.maximumValue,
-                                        "media": s.mean, "desv": s.stdDev, "nodata": prov.sourceNoDataValue(b) if prov.sourceHasNoDataValue(b) else None})
+            d["bandas_detalle"].append(
+                {
+                    "banda": b,
+                    "nombre": l.bandName(b),
+                    "min": s.minimumValue,
+                    "max": s.maximumValue,
+                    "media": s.mean,
+                    "desv": s.stdDev,
+                    "nodata": prov.sourceNoDataValue(b) if prov.sourceHasNoDataValue(b) else None,
+                }
+            )
         d["resolucion"] = [l.rasterUnitsPerPixelX(), l.rasterUnitsPerPixelY()]
     return d
 
@@ -301,9 +395,19 @@ def valores(capa, campo, limite=200):
         nums = [float(v) for v in xs if _val(v) is not None]
         if nums:
             import statistics
-            return {"numerico": True, "n": len(nums), "vacios": len(xs) - len(nums), "min": min(nums), "max": max(nums),
-                    "media": statistics.fmean(nums), "mediana": statistics.median(nums), "suma": sum(nums),
-                    "desv": statistics.pstdev(nums), "unicos": len(set(nums))}
+
+            return {
+                "numerico": True,
+                "n": len(nums),
+                "vacios": len(xs) - len(nums),
+                "min": min(nums),
+                "max": max(nums),
+                "media": statistics.fmean(nums),
+                "mediana": statistics.median(nums),
+                "suma": sum(nums),
+                "desv": statistics.pstdev(nums),
+                "unicos": len(set(nums)),
+            }
     conteo = {}
     for f in l.getFeatures():
         v = _val(f[campo])
@@ -342,6 +446,7 @@ def guardar_capa(capa, ruta, crs=None, solo_seleccion=False, cargar=True):
         nueva = QgsVectorLayer(destino, os.path.splitext(os.path.basename(destino))[0], "ogr")
     else:
         import processing
+
         destino = _libre(ruta)
         if crs:
             processing.run("gdal:warpreproject", {"INPUT": l, "TARGET_CRS": crs, "RESAMPLING": 1, "OUTPUT": destino})
@@ -403,7 +508,9 @@ def buscar_algoritmos(texto, limite=40):
     for a in _registro().algorithms():
         t = _sin_tildes(f"{a.id()} {a.displayName()} {a.group()} {' '.join(a.tags())}")
         if all(p in t for p in palabras):
-            res.append({"id": a.id(), "nombre": a.displayName(), "grupo": a.group(), "proveedor": a.provider().name() if a.provider() else ""})
+            res.append(
+                {"id": a.id(), "nombre": a.displayName(), "grupo": a.group(), "proveedor": a.provider().name() if a.provider() else ""}
+            )
     res.sort(key=lambda d: (not d["id"].startswith("native:"), d["id"]))
     return res[: int(limite)]
 
@@ -413,6 +520,7 @@ def _opcional(d):
         return bool(d.flags() & Qgis.ProcessingParameterFlag.Optional)
     except (AttributeError, TypeError):
         from qgis.core import QgsProcessingParameterDefinition
+
         return bool(d.flags() & QgsProcessingParameterDefinition.FlagOptional)
 
 
@@ -422,19 +530,29 @@ def ayuda_algoritmo(algoritmo):
         raise ValueError(f"No existe '{algoritmo}'. Usa qgis_buscar_algoritmos")
     ps = []
     for d in a.parameterDefinitions():
-        p = {"nombre": d.name(), "descripcion": d.description(), "tipo": d.type(), "opcional": _opcional(d),
-             "por_defecto": _val(d.defaultValue())}
+        p = {
+            "nombre": d.name(),
+            "descripcion": d.description(),
+            "tipo": d.type(),
+            "opcional": _opcional(d),
+            "por_defecto": _val(d.defaultValue()),
+        }
         if hasattr(d, "options") and callable(d.options):
             with contextlib.suppress(Exception):
                 p["opciones"] = {i: o for i, o in enumerate(d.options())}
         ps.append(p)
-    return {"id": a.id(), "nombre": a.displayName(), "parametros": ps,
-            "salidas": [{"nombre": o.name(), "tipo": o.type(), "descripcion": o.description()} for o in a.outputDefinitions()],
-            "ayuda": (a.shortHelpString() or "")[:3000]}
+    return {
+        "id": a.id(),
+        "nombre": a.displayName(),
+        "parametros": ps,
+        "salidas": [{"nombre": o.name(), "tipo": o.type(), "descripcion": o.description()} for o in a.outputDefinitions()],
+        "ayuda": (a.shortHelpString() or "")[:3000],
+    }
 
 
 def ejecutar_algoritmo(algoritmo, parametros=None, cargar=True, nombre=None):
     import processing
+
     a = _registro().algorithmById(algoritmo)
     if not a:
         raise ValueError(f"No existe '{algoritmo}'. Usa qgis_buscar_algoritmos")
@@ -487,12 +605,18 @@ def ejecutar_algoritmo(algoritmo, parametros=None, cargar=True, nombre=None):
             if l is not None and l.isValid():
                 _agregar(l, nombre=nombre if nombre and not cargadas else (o.description() if l.name() in ("", "output", v) else None))
                 cargadas.append(_resumen(l))
+
     def _res(v):
         if isinstance(v, QgsMapLayer):
             return f"capa: {v.name()}"
         return _val(v) if not isinstance(v, (list, dict)) else str(v)
-    return {"resultados": {k: _res(v) for k, v in res.items()}, "cargadas": cargadas,
-            "avisos": avisos, "registro": (fb.textLog() if hasattr(fb, "textLog") else "")[-1500:]}
+
+    return {
+        "resultados": {k: _res(v) for k, v in res.items()},
+        "cargadas": cargadas,
+        "avisos": avisos,
+        "registro": (fb.textLog() if hasattr(fb, "textLog") else "")[-1500:],
+    }
 
 
 # ---------------------------------------------------------------------------------------------- simbología
@@ -516,6 +640,7 @@ def _simbolo(l, color=None, color_borde=None, grosor=None):
 def _numero(v, rango):
     """Etiqueta legible para leyendas: decimales según el rango de los datos (2345.678 -> 2346; 0.12345 -> 0.12; 5.0 -> 5)."""
     import math
+
     d = 0 if not rango or rango <= 0 else max(0, min(4, 2 - int(math.floor(math.log10(abs(rango))))))
     t = f"{v:,.{d}f}".replace(",", " ")
     return t.rstrip("0").rstrip(".") if "." in t else t
@@ -524,8 +649,10 @@ def _numero(v, rango):
 def _formato_rampa(fcn, rango):
     """La barra de color continua de la leyenda usa los mismos decimales que las etiquetas (no 3,690.771973)."""
     import math
+
     try:
         from qgis.core import QgsBasicNumericFormat, QgsColorRampLegendNodeSettings
+
         d = 0 if not rango or rango <= 0 else max(0, min(4, 2 - int(math.floor(math.log10(abs(rango))))))
         fmt = QgsBasicNumericFormat()
         fmt.setNumberDecimalPlaces(d)
@@ -538,8 +665,22 @@ def _formato_rampa(fcn, rango):
         pass  # QGIS anterior a 3.18: se queda el formato por defecto
 
 
-def estilo(capa, tipo="simple", campo=None, color=None, color_borde=None, grosor=None, opacidad=None, rampa=None, clases=5,
-           metodo="jenks", cortes=None, colores=None, invertir=False, archivo_estilo=None):
+def estilo(
+    capa,
+    tipo="simple",
+    campo=None,
+    color=None,
+    color_borde=None,
+    grosor=None,
+    opacidad=None,
+    rampa=None,
+    clases=5,
+    metodo="jenks",
+    cortes=None,
+    colores=None,
+    invertir=False,
+    archivo_estilo=None,
+):
     l = _capa(capa)
     if tipo == "archivo":
         if archivo_estilo.lower().endswith(".sld"):
@@ -551,6 +692,7 @@ def estilo(capa, tipo="simple", campo=None, color=None, color_borde=None, grosor
     elif isinstance(l, QgsVectorLayer):
         if tipo == "simple":
             from qgis.core import QgsSingleSymbolRenderer
+
             l.setRenderer(QgsSingleSymbolRenderer(_simbolo(l, color, color_borde, grosor)))
         elif tipo == "categorizado":
             i = l.fields().indexOf(campo)
@@ -573,12 +715,25 @@ def estilo(capa, tipo="simple", campo=None, color=None, color_borde=None, grosor
                 c = sorted(float(x) for x in cortes)
                 for k in range(len(c) - 1):
                     s = _simbolo(l, rampa_obj.color(k / max(1, len(c) - 2)).name(), color_borde, grosor)
-                    r.addClassRange(QgsRendererRange(c[k], c[k + 1], s, f"{_numero(c[k], c[-1] - c[0])} - {_numero(c[k + 1], c[-1] - c[0])}"))
+                    r.addClassRange(
+                        QgsRendererRange(c[k], c[k + 1], s, f"{_numero(c[k], c[-1] - c[0])} - {_numero(c[k + 1], c[-1] - c[0])}")
+                    )
             else:
-                from qgis.core import (QgsClassificationEqualInterval, QgsClassificationJenks, QgsClassificationPrettyBreaks,
-                                       QgsClassificationQuantile, QgsClassificationStandardDeviation)
-                m = {"jenks": QgsClassificationJenks, "cuantiles": QgsClassificationQuantile, "intervalo": QgsClassificationEqualInterval,
-                     "redondos": QgsClassificationPrettyBreaks, "desviacion": QgsClassificationStandardDeviation}[metodo]
+                from qgis.core import (
+                    QgsClassificationEqualInterval,
+                    QgsClassificationJenks,
+                    QgsClassificationPrettyBreaks,
+                    QgsClassificationQuantile,
+                    QgsClassificationStandardDeviation,
+                )
+
+                m = {
+                    "jenks": QgsClassificationJenks,
+                    "cuantiles": QgsClassificationQuantile,
+                    "intervalo": QgsClassificationEqualInterval,
+                    "redondos": QgsClassificationPrettyBreaks,
+                    "desviacion": QgsClassificationStandardDeviation,
+                }[metodo]
                 r.setClassificationMethod(m())
                 r.updateClasses(l, int(clases))
                 r.updateColorRamp(rampa_obj)
@@ -597,14 +752,21 @@ def estilo(capa, tipo="simple", campo=None, color=None, color_borde=None, grosor
             if cortes:
                 c = sorted(float(x) for x in cortes)
                 fcn.setColorRampType(_enum("Qgis.ShaderInterpolationMethod.Discrete", "QgsColorRampShader.Discrete"))
-                items = [QgsColorRampShader.ColorRampItem(c[k + 1], rmp.color(k / max(1, len(c) - 2)),
-                                                          f"{_numero(c[k], c[-1] - c[0])} - {_numero(c[k + 1], c[-1] - c[0])}")
-                         for k in range(len(c) - 1)]
+                items = [
+                    QgsColorRampShader.ColorRampItem(
+                        c[k + 1], rmp.color(k / max(1, len(c) - 2)), f"{_numero(c[k], c[-1] - c[0])} - {_numero(c[k + 1], c[-1] - c[0])}"
+                    )
+                    for k in range(len(c) - 1)
+                ]
             else:
                 fcn.setColorRampType(_enum("Qgis.ShaderInterpolationMethod.Linear", "QgsColorRampShader.Interpolated"))
                 n = max(2, int(clases) if clases else 5)
-                items = [QgsColorRampShader.ColorRampItem(mn + (mx - mn) * k / (n - 1), rmp.color(k / (n - 1)),
-                                                          _numero(mn + (mx - mn) * k / (n - 1), mx - mn)) for k in range(n)]
+                items = [
+                    QgsColorRampShader.ColorRampItem(
+                        mn + (mx - mn) * k / (n - 1), rmp.color(k / (n - 1)), _numero(mn + (mx - mn) * k / (n - 1), mx - mn)
+                    )
+                    for k in range(n)
+                ]
             fcn.setColorRampItemList(items)
             _formato_rampa(fcn, mx - mn)
             sh = QgsRasterShader()
@@ -659,7 +821,9 @@ def zoom(capa=None, bbox=None, crs="EPSG:4326"):
         l = _capa(capa)
         ext = QgsCoordinateTransform(l.crs(), c.mapSettings().destinationCrs(), _proy()).transformBoundingBox(l.extent())
     elif bbox:
-        ext = QgsCoordinateTransform(QgsCoordinateReferenceSystem(crs), c.mapSettings().destinationCrs(), _proy()).transformBoundingBox(QgsRectangle(*bbox))
+        ext = QgsCoordinateTransform(QgsCoordinateReferenceSystem(crs), c.mapSettings().destinationCrs(), _proy()).transformBoundingBox(
+            QgsRectangle(*bbox)
+        )
     else:
         raise ValueError("Indica capa o bbox")
     ext.scale(1.05)
@@ -691,6 +855,7 @@ def organizar(capa, visible=None, posicion=None, quitar=False, renombrar=None):
 def exportar_vista(ruta, ancho=1400):
     c = _lienzo()
     from qgis.core import QgsMapRendererParallelJob
+
     ms = c.mapSettings()
     w, h = ms.outputSize().width(), ms.outputSize().height()
     ms.setOutputSize(QSize(int(ancho), int(ancho * h / max(1, w))))
@@ -736,8 +901,20 @@ def _texto(layout, texto, x, y, tam, negrita=False, color="#1d1a22", ancho=None)
     return t
 
 
-def crear_layout(nombre, titulo, capa_extension=None, tamano="A4", orientacion="horizontal", subtitulo=None, autor=None,
-                 fuente=None, plantilla=None, leyenda=None, grilla=True, escala=None):
+def crear_layout(
+    nombre,
+    titulo,
+    capa_extension=None,
+    tamano="A4",
+    orientacion="horizontal",
+    subtitulo=None,
+    autor=None,
+    fuente=None,
+    plantilla=None,
+    leyenda=None,
+    grilla=True,
+    escala=None,
+):
     capa_ext = _capa(capa_extension) if capa_extension else None  # valida antes de crear nada
     if plantilla and not os.path.exists(plantilla):
         raise FileNotFoundError(plantilla)
@@ -770,6 +947,7 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
     else:
         lay.initializeDefaults()
         from qgis.core import QgsLayoutItemPage
+
         ori = QgsLayoutItemPage.Landscape if orientacion.startswith("h") else QgsLayoutItemPage.Portrait
         lay.pageCollection().page(0).setPageSize(tamano, ori)
     lay.setName(nombre)
@@ -803,6 +981,7 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
     textos = {"titulo": titulo, "subtitulo": subtitulo, "autor": autor, "fuente": fuente}
     if plantilla:
         from qgis.core import QgsLayoutItemLabel as L
+
         for it in lay.items():
             if isinstance(it, L) and it.id() in textos and textos[it.id()]:
                 it.setText(textos[it.id()])
@@ -864,6 +1043,7 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
         if grilla:
             with contextlib.suppress(Exception):
                 from qgis.core import QgsLayoutItemMapGrid
+
                 gr = QgsLayoutItemMapGrid("Coordenadas", mapa)
                 e = mapa.extent()
                 paso = _paso_bonito(max(e.width(), e.height()) / 5)
@@ -879,8 +1059,16 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
                         gr.setAnnotationDirection(vertical, _enum(f"Qgis.MapGridBorderSide.{lado}", f"QgsLayoutItemMapGrid.{lado}"))
                 mapa.grids().addGrid(gr)
         # pie
-        pie = " | ".join(x for x in [f"Fuente: {fuente}" if fuente else None, f"Elaborado por: {autor}" if autor else None,
-                                     f"Sistema: {p.crs().authid()}", "Hecho con Chaski GIS by AndeanX"] if x)
+        pie = " | ".join(
+            x
+            for x in [
+                f"Fuente: {fuente}" if fuente else None,
+                f"Elaborado por: {autor}" if autor else None,
+                f"Sistema: {p.crs().authid()}",
+                "Hecho con Chaski GIS by AndeanX",
+            ]
+            if x
+        )
         _texto(lay, pie, m, H - m - 5, 7, color="#5a5560", ancho=W - 2 * m)
     mapa.refresh()
     if iface:
@@ -895,6 +1083,7 @@ def _crear_layout(nombre, titulo, capa_ext, tamano, orientacion, subtitulo, auto
 def _limpiar_leyenda(ley):
     """Quita de la leyenda los rótulos técnicos de los rásteres ('Band 1 (Gray)', 'Banda 1') y deja solo los colores."""
     from qgis.core import QgsLayerTreeLayer, QgsMapLayerLegendUtils, QgsRasterLayer
+
     if not any(isinstance(n.layer(), QgsRasterLayer) for n in ley.model().rootGroup().findLayers()):
         return
     ley.setAutoUpdateModel(False)  # primero: al congelar la leyenda, QGIS copia el árbol y los nodos cambian
@@ -917,6 +1106,7 @@ def _limpiar_leyenda(ley):
 def _ajustar_leyenda(ley, ancho_max, alto_max):
     """Achica letra y símbolos (y usa columnas si hay espacio) hasta que la leyenda quepa en su panel."""
     from qgis.core import QgsLegendStyle
+
     estilos = [getattr(getattr(QgsLegendStyle, "Style", QgsLegendStyle), n) for n in ("SymbolLabel", "Subgroup", "Group", "Title")]
     # QGIS no mide la leyenda hasta dibujarla una vez: se dibuja la página en memoria
     with contextlib.suppress(Exception):
@@ -946,6 +1136,7 @@ def _ajustar_leyenda(ley, ancho_max, alto_max):
 
 def _paso_bonito(x):
     import math
+
     if x <= 0:
         return 1
     e = 10 ** math.floor(math.log10(x))
@@ -1011,19 +1202,46 @@ def ejecutar_python(codigo):
         raise PermissionError("El código libre está desactivado. Actívalo en QGIS: menú Complementos > Chaski GIS > Permitir código Python")
     import processing
     import qgis.core as qc
+
     ns = {n: getattr(qc, n) for n in dir(qc) if n.startswith("Qgs") or n == "Qgis"}
     ns.update(iface=iface, project=_proy(), processing=processing, resultado=None)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         exec(codigo, ns)
-    return {"salida": buf.getvalue()[-8000:], "resultado": _val(ns.get("resultado")) if not isinstance(ns.get("resultado"), (list, dict))
-            else ns.get("resultado")}
+    return {
+        "salida": buf.getvalue()[-8000:],
+        "resultado": _val(ns.get("resultado")) if not isinstance(ns.get("resultado"), (list, dict)) else ns.get("resultado"),
+    }
 
 
-ORDENES = {f.__name__: f for f in (
-    ping, proyecto, capas, cargar_capa, cargar_servicio, info_capa, atributos, valores, seleccionar, guardar_capa,
-    actualizar_campo, buscar_algoritmos, ayuda_algoritmo, ejecutar_algoritmo, estilo, etiquetas, zoom, organizar,
-    exportar_vista, crear_layout, exportar_layout, proyecto_archivo, ejecutar_python)}
+ORDENES = {
+    f.__name__: f
+    for f in (
+        ping,
+        proyecto,
+        capas,
+        cargar_capa,
+        cargar_servicio,
+        info_capa,
+        atributos,
+        valores,
+        seleccionar,
+        guardar_capa,
+        actualizar_campo,
+        buscar_algoritmos,
+        ayuda_algoritmo,
+        ejecutar_algoritmo,
+        estilo,
+        etiquetas,
+        zoom,
+        organizar,
+        exportar_vista,
+        crear_layout,
+        exportar_layout,
+        proyecto_archivo,
+        ejecutar_python,
+    )
+}
 
 
 def despachar(cmd, args):

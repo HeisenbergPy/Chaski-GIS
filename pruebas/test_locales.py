@@ -1,4 +1,5 @@
 """Pruebas de datos locales con datos inventados (no usan internet ni QGIS)."""
+
 import geopandas as gpd
 import pandas as pd
 import pytest
@@ -9,13 +10,22 @@ from chaski_gis import locales
 
 @pytest.fixture()
 def datos(tmp_path):
-    capa = gpd.GeoDataFrame({"CODIGO": ["001", "002", "003", "004"], "nombre": ["Cajamarca", "Baños del Inca", "Jesús", "Llacanora"],
-                             "poblacion": [None, 5.0, None, 1.0]},
-                            geometry=[Point(-78.5, -7.16), Point(-78.47, -7.16), Point(-78.38, -7.25), Point(-78.43, -7.19)], crs="EPSG:4326")
+    capa = gpd.GeoDataFrame(
+        {
+            "CODIGO": ["001", "002", "003", "004"],
+            "nombre": ["Cajamarca", "Baños del Inca", "Jesús", "Llacanora"],
+            "poblacion": [None, 5.0, None, 1.0],
+        },
+        geometry=[Point(-78.5, -7.16), Point(-78.47, -7.16), Point(-78.38, -7.25), Point(-78.43, -7.19)],
+        crs="EPSG:4326",
+    )
     capa.to_file(tmp_path / "distritos.shp", encoding="UTF-8")
     pd.DataFrame({"cod": [1, 2, 2, 5], "habitantes_2017": [218741, 43493, 99, 1000], "provincia": ["Cajamarca"] * 4}).to_excel(
-        tmp_path / "censo.xlsx", index=False)
-    pd.DataFrame({"este": ["774000", "776500,5"], "norte": [9208000, 9207000], "estacion": ["E1", "E2"]}).to_csv(tmp_path / "campo.csv", index=False)
+        tmp_path / "censo.xlsx", index=False
+    )
+    pd.DataFrame({"este": ["774000", "776500,5"], "norte": [9208000, 9207000], "estacion": ["E1", "E2"]}).to_csv(
+        tmp_path / "campo.csv", index=False
+    )
     return tmp_path
 
 
@@ -34,8 +44,12 @@ def test_comparar_normaliza_ceros(datos):
 
 
 def test_unir_no_sobrescribe(datos):
-    a = locales.unir(str(datos / "distritos.shp"), "CODIGO", str(datos / "censo.xlsx"), "cod", campos=["habitantes_2017"], quitar_ceros=True)
-    b = locales.unir(str(datos / "distritos.shp"), "CODIGO", str(datos / "censo.xlsx"), "cod", campos=["habitantes_2017"], quitar_ceros=True)
+    a = locales.unir(
+        str(datos / "distritos.shp"), "CODIGO", str(datos / "censo.xlsx"), "cod", campos=["habitantes_2017"], quitar_ceros=True
+    )
+    b = locales.unir(
+        str(datos / "distritos.shp"), "CODIGO", str(datos / "censo.xlsx"), "cod", campos=["habitantes_2017"], quitar_ceros=True
+    )
     assert a["guardado"] != b["guardado"]
     assert a["filas_unidas"] == 2 and a["campos_renombrados_por_shp"] == {"habitantes_2017": "habitantes"}
     g = gpd.read_file(a["guardado"])
@@ -44,11 +58,18 @@ def test_unir_no_sobrescribe(datos):
 
 
 def test_actualizar_solo_vacios(datos):
-    r = locales.actualizar(str(datos / "distritos.shp"), "CODIGO", str(datos / "censo.xlsx"), "cod",
-                           {"poblacion": "habitantes_2017", "prov": "provincia"}, solo_vacios=True, quitar_ceros=True)
+    r = locales.actualizar(
+        str(datos / "distritos.shp"),
+        "CODIGO",
+        str(datos / "censo.xlsx"),
+        "cod",
+        {"poblacion": "habitantes_2017", "prov": "provincia"},
+        solo_vacios=True,
+        quitar_ceros=True,
+    )
     g = gpd.read_file(r["guardado"])
-    assert g.loc[g.CODIGO == "001", "poblacion"].iloc[0] == 218741   # estaba vacío
-    assert g.loc[g.CODIGO == "002", "poblacion"].iloc[0] == 5        # ya tenía valor
+    assert g.loc[g.CODIGO == "001", "poblacion"].iloc[0] == 218741  # estaba vacío
+    assert g.loc[g.CODIGO == "002", "poblacion"].iloc[0] == 5  # ya tenía valor
     assert r["campos_creados"] == ["prov"]
 
 

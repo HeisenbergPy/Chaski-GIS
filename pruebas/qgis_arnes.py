@@ -2,6 +2,7 @@
 
 Uso: <python de QGIS> pruebas/qgis_arnes.py <puerto>   (CHASKI_CONEXION apunta a una carpeta de prueba)
 """
+
 import os
 import sys
 
@@ -17,8 +18,9 @@ from processing.core.Processing import Processing  # noqa: E402
 
 Processing.initialize()
 
-from chaski_gis import comandos  # noqa: E402
 from chaski_gis.servidor import ServidorChaski  # noqa: E402
+
+from chaski_gis import comandos  # noqa: E402
 
 
 def salir():

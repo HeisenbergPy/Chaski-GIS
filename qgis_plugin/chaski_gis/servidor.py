@@ -2,6 +2,7 @@
 """Canal local entre QGIS y el servidor MCP: JSON por líneas sobre TCP, solo en 127.0.0.1 y con clave.
 
 Usa QTcpServer, así cada orden se ejecuta en el hilo principal de QGIS (seguro para tocar capas y mapa)."""
+
 import hmac
 import json
 import os

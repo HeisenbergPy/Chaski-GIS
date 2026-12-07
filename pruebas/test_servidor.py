@@ -1,4 +1,5 @@
 """El servidor MCP: herramientas registradas, descripciones y respuestas sin programas abiertos."""
+
 import asyncio
 
 from chaski_gis import server
@@ -30,3 +31,43 @@ def test_estado_sin_qgis(monkeypatch):
     r = server.chaski_estado()
     assert "no conectado" in r["qgis"] and r["credito"] == "Chaski GIS by AndeanX"
     assert set(r["arcgis"]) == {"pro", "arcmap"}
+
+
+def test_anotaciones_y_titulos():
+    hs = {h.name: h for h in _herramientas()}
+    for h in hs.values():
+        assert h.title and h.annotations is not None, h.name
+    assert hs["datos_leer"].annotations.readOnlyHint is True
+    assert hs["datos_unir"].annotations.destructiveHint is False  # crea archivos nuevos, no pisa
+    assert hs["qgis_python"].annotations.destructiveHint is True
+    assert hs["web_dem"].annotations.openWorldHint is True
+
+
+def test_recetas_y_recursos():
+    prompts = {p.name for p in asyncio.run(server.mcp.list_prompts())}
+    assert {"mapa_de_mi_zona", "unir_tablas", "datos_de_mi_zona"} <= prompts
+    recursos = {str(r.uri) for r in asyncio.run(server.mcp.list_resources())}
+    assert {"chaski://fuentes", "chaski://guia"} <= recursos
+    texto = server.receta_mapa("Cajamarca")
+    assert "Cajamarca" in texto and "web_buscar_fuentes" in texto
+
+
+def test_carpetas_permitidas(tmp_path, monkeypatch):
+    import pytest
+
+    permitida = tmp_path / "proyecto"
+    permitida.mkdir()
+    (permitida / "a.csv").write_text("x,y\n1,2\n", encoding="utf-8")
+    monkeypatch.setenv("CHASKI_CARPETAS", str(permitida))
+    monkeypatch.setenv("CHASKI_DESCARGAS", str(tmp_path / "descargas"))
+    assert server.datos_leer(ruta=str(permitida / "a.csv"))["filas"] == 1
+    with pytest.raises(PermissionError, match="fuera de las carpetas permitidas"):
+        server.datos_leer(ruta=str(tmp_path / "otra" / "b.csv"))
+    with pytest.raises(PermissionError):
+        server.datos_explorar(carpeta=str(permitida / ".." / ".."))  # no se escapa con ".."
+
+
+def test_cli_version(capsys, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["chaski-gis", "--version"])
+    server.main()
+    assert "Chaski GIS by AndeanX" in capsys.readouterr().out

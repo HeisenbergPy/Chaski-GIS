@@ -1,4 +1,5 @@
 """Rutas y ajustes. Todo se puede cambiar con variables de entorno, sin tocar el código."""
+
 import json
 import os
 from pathlib import Path

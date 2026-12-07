@@ -1,0 +1,129 @@
+"""Lo común a todas las herramientas: cómo se anuncian (título y si leen o escriben), registro de cada orden en un
+archivo de log y, si el usuario lo pide, límite de carpetas donde Chaski GIS puede leer y escribir."""
+
+from __future__ import annotations
+
+import functools
+import logging
+import os
+import time
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+
+from mcp.types import ToolAnnotations
+
+from .config import CARPETA_CONEXION, carpeta_descargas
+
+# ----------------------------------------------------------------------------------------------------- log
+ARCHIVO_LOG = Path(os.environ.get("CHASKI_LOG", CARPETA_CONEXION / "chaski_gis.log"))
+log = logging.getLogger("chaski_gis")
+
+
+def _preparar_log():
+    if log.handlers:
+        return
+    log.setLevel(logging.INFO)
+    try:
+        ARCHIVO_LOG.parent.mkdir(parents=True, exist_ok=True)
+        h = RotatingFileHandler(ARCHIVO_LOG, maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+        h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        log.addHandler(h)
+    except OSError:
+        log.addHandler(logging.NullHandler())  # sin permiso de escritura: se trabaja igual, sin log
+    log.propagate = False  # nunca al stdout: ese canal es del protocolo MCP
+
+
+_preparar_log()
+for _ruidoso in ("httpx", "httpcore", "rasterio", "fiona", "pyogrio"):
+    logging.getLogger(_ruidoso).setLevel(logging.WARNING)  # sin una línea por cada petición web
+
+# ------------------------------------------------------------------------------------- carpetas permitidas
+PARAMETROS_RUTA = (
+    "ruta",
+    "ruta_a",
+    "ruta_b",
+    "ruta_capa",
+    "ruta_tabla",
+    "ruta_copia",
+    "rutas",
+    "salida",
+    "carpeta",
+    "aprx",
+    "plantilla",
+    "archivo_estilo",
+)
+
+
+def carpetas_permitidas() -> list[Path] | None:
+    """CHASKI_CARPETAS='D:/Proyectos;E:/Datos' limita el trabajo a esas carpetas (más la de descargas).
+    Sin la variable, se permite toda la PC (como cualquier programa GIS)."""
+    v = os.environ.get("CHASKI_CARPETAS", "").strip()
+    if not v:
+        return None
+    return [Path(x.strip()).expanduser().resolve() for x in v.split(";") if x.strip()] + [carpeta_descargas().resolve()]
+
+
+def verificar_rutas(argumentos: dict):
+    permitidas = carpetas_permitidas()
+    if permitidas is None:
+        return
+    for k in PARAMETROS_RUTA:
+        v = argumentos.get(k)
+        for r in v if isinstance(v, (list, tuple)) else [v]:
+            if not r or not isinstance(r, str) or "://" in r:
+                continue
+            p = Path(r).expanduser().resolve()
+            if not any(p == c or p.is_relative_to(c) for c in permitidas):
+                raise PermissionError(
+                    f"'{r}' está fuera de las carpetas permitidas (CHASKI_CARPETAS): {'; '.join(str(c) for c in permitidas)}"
+                )
+
+
+# --------------------------------------------------------------------------------------------- anuncios
+# lee: solo consulta. crea: escribe archivos nuevos o cambia el proyecto abierto, sin borrar nada.
+# cambia: puede quitar o reemplazar algo (siempre con resguardo). web: además consulta internet.
+TIPOS = {
+    "lee": ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False),
+    "lee_web": ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True),
+    "crea": ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+    "crea_web": ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=True),
+    "cambia": ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False),
+}
+
+
+def _resumen(argumentos: dict) -> str:
+    partes = []
+    for k, v in argumentos.items():
+        if k == "codigo":
+            v = f"<{len(str(v))} caracteres>"
+        t = str(v)
+        partes.append(f"{k}={t[:80]}{'...' if len(t) > 80 else ''}")
+    return ", ".join(partes)
+
+
+def registrador(mcp):
+    """Devuelve el decorador @herramienta(titulo, tipo) para registrar funciones en el servidor MCP."""
+
+    def herramienta(titulo: str, tipo: str):
+        anot = TIPOS[tipo].model_copy(update={"title": titulo})
+
+        def decorar(fn):
+            @functools.wraps(fn)
+            def envoltura(*args, **kwargs):
+                t0 = time.perf_counter()
+                try:
+                    verificar_rutas(kwargs)
+                    r = fn(*args, **kwargs)
+                    log.info("%s ok %.1fs | %s", fn.__name__, time.perf_counter() - t0, _resumen(kwargs))
+                    return r
+                except Exception as e:
+                    log.warning(
+                        "%s ERROR %.1fs | %s | %s: %s", fn.__name__, time.perf_counter() - t0, _resumen(kwargs), type(e).__name__, e
+                    )
+                    raise
+
+            return mcp.tool(title=titulo, annotations=anot)(envoltura)
+
+        return decorar
+
+    return herramienta

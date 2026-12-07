@@ -1,5 +1,6 @@
 """Datos de la web: catálogo de fuentes, servicios ArcGIS REST y WMS, imágenes satelitales (STAC), DEM, OpenStreetMap
 y descargas seguras. Todo recortado a tu zona y guardado en formatos de trabajo (SHP, GPKG, TIF)."""
+
 from __future__ import annotations
 
 import datetime as dt
@@ -20,21 +21,52 @@ from .seguridad import extension_permitida, extraer_zip, ruta_libre
 CABECERAS = {"User-Agent": USER_AGENT}
 EARTH_SEARCH = "https://earth-search.aws.element84.com/v1"
 PLANETARY = "https://planetarycomputer.microsoft.com/api/stac/v1"
-OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
-            "https://overpass.private.coffee/api/interpreter"]
+OVERPASS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+]
+_OVERPASS_CACHE: dict = {}
+
+
+def overpass_vivos(espera: float = 8) -> list[str]:
+    """Prueba los servidores Overpass a la vez con una consulta mínima y los ordena por rapidez (cache de 10 min).
+    Así no se espera minutos a un servidor caído antes de pasar al siguiente."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    if _OVERPASS_CACHE.get("hasta", 0) > time.time():
+        return _OVERPASS_CACHE["lista"]
+
+    def probar(url):
+        t0 = time.time()
+        try:
+            with _cliente(espera) as c:
+                r = c.post(url, data={"data": "[out:json][timeout:5];node(1);out ids;"})
+            return (time.time() - t0, url) if r.status_code == 200 and r.text.lstrip().startswith("{") else None
+        except httpx.HTTPError:
+            return None
+
+    with ThreadPoolExecutor(len(OVERPASS)) as ex:
+        vivos = sorted(x for x in ex.map(probar, OVERPASS) if x)
+    lista = [u for _, u in vivos] or list(OVERPASS)  # si ninguno respondió a tiempo, se intenta igual en orden
+    _OVERPASS_CACHE.update(lista=lista, hasta=time.time() + 600)
+    return lista
 
 
 def _ssl():
     """Usa los certificados del sistema (como el navegador): algunos servidores del Estado tienen la cadena incompleta."""
     try:
         import ssl
+
         import truststore
+
         return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     except Exception:  # noqa: BLE001
         return True
 
 
-def _cliente(timeout: float = 60) -> httpx.Client:
+def _cliente(timeout: float | httpx.Timeout = 60) -> httpx.Client:
     return httpx.Client(headers=CABECERAS, timeout=timeout, follow_redirects=True, verify=_ssl())
 
 
@@ -74,6 +106,7 @@ def _json(r: httpx.Response, que: str = "El servidor") -> dict:
 def _nombre_archivo(texto: str, largo: int = 40) -> str:
     """Nombre seguro para archivos: sin tildes, sin espacios ni símbolos."""
     import re
+
     return re.sub(r"[^a-z0-9_.-]+", "_", _sin_tildes(str(texto))).strip("._")[:largo] or "capa"
 
 
@@ -85,8 +118,13 @@ def _carpeta(carpeta: str | None) -> Path:
 
 def _nota_fuente(archivo: Path, fuente: str, url: str, extra: dict | None = None):
     """Deja junto al dato un .txt con la fuente y la fecha de descarga, listo para citar en el informe."""
-    t = [f"Archivo: {archivo.name}", f"Fuente: {fuente}", f"URL: {url}", f"Descargado: {dt.datetime.now():%Y-%m-%d %H:%M}",
-         "Obtenido con Chaski GIS by AndeanX"]
+    t = [
+        f"Archivo: {archivo.name}",
+        f"Fuente: {fuente}",
+        f"URL: {url}",
+        f"Descargado: {dt.datetime.now():%Y-%m-%d %H:%M}",
+        "Obtenido con Chaski GIS by AndeanX",
+    ]
     for k, v in (extra or {}).items():
         t.append(f"{k}: {v}")
     archivo.with_name(archivo.stem + "_fuente.txt").write_text("\n".join(t), encoding="utf-8")
@@ -102,15 +140,20 @@ def buscar_fuentes(tema: str | None = None, region: str | None = None) -> dict:
     fs = catalogo()
     if tema:
         palabras = _sin_tildes(tema).split()
+
         def puntaje(f):
             texto = _sin_tildes(" ".join([f["nombre"], f.get("descripcion", ""), " ".join(f.get("temas", []))]))
             return sum(p in texto for p in palabras)
+
         fs = [f for f in fs if puntaje(f) > 0]
         fs.sort(key=puntaje, reverse=True)
     if region:
         fs = [f for f in fs if _sin_tildes(region) in _sin_tildes(" ".join(f.get("region", [])))]
-    return {"fuentes": fs, "total": len(fs),
-            "nota": "Si no aparece lo que buscas, búscalo en la web y descárgalo con web_descargar_archivo o explora su servicio"}
+    return {
+        "fuentes": fs,
+        "total": len(fs),
+        "nota": "Si no aparece lo que buscas, búscalo en la web y descárgalo con web_descargar_archivo o explora su servicio",
+    }
 
 
 # ------------------------------------------------------------------------------------------- ArcGIS REST
@@ -123,19 +166,45 @@ def explorar_arcgis(url: str) -> dict:
         raise RuntimeError(f"El servidor respondió: {d['error']}")
     base = url.split("/rest/services")[0] + "/rest/services"
     if "folders" in d or "services" in d:
-        return {"tipo": "carpeta", "carpetas": [f"{base}/{f}" for f in d.get("folders", [])],
-                "servicios": [{"nombre": s["name"], "tipo": s["type"], "url": f"{base}/{s['name']}/{s['type']}"} for s in d.get("services", [])]}
+        return {
+            "tipo": "carpeta",
+            "carpetas": [f"{base}/{f}" for f in d.get("folders", [])],
+            "servicios": [
+                {"nombre": s["name"], "tipo": s["type"], "url": f"{base}/{s['name']}/{s['type']}"} for s in d.get("services", [])
+            ],
+        }
     if "layers" in d:
-        return {"tipo": "servicio", "descripcion": (d.get("serviceDescription") or d.get("description") or "")[:500],
-                "crs": (d.get("spatialReference") or {}).get("latestWkid") or (d.get("spatialReference") or {}).get("wkid"),
-                "capas": [{"id": l["id"], "nombre": l["name"], "geometria": l.get("geometryType"), "url": f"{url}/{l['id']}",
-                           "subcapas": l.get("subLayerIds")} for l in d.get("layers", [])],
-                "tablas": [{"id": t["id"], "nombre": t["name"], "url": f"{url}/{t['id']}"} for t in d.get("tables", [])]}
+        return {
+            "tipo": "servicio",
+            "descripcion": (d.get("serviceDescription") or d.get("description") or "")[:500],
+            "crs": (d.get("spatialReference") or {}).get("latestWkid") or (d.get("spatialReference") or {}).get("wkid"),
+            "capas": [
+                {
+                    "id": l["id"],
+                    "nombre": l["name"],
+                    "geometria": l.get("geometryType"),
+                    "url": f"{url}/{l['id']}",
+                    "subcapas": l.get("subLayerIds"),
+                }
+                for l in d.get("layers", [])
+            ],
+            "tablas": [{"id": t["id"], "nombre": t["name"], "url": f"{url}/{t['id']}"} for t in d.get("tables", [])],
+        }
     if "fields" in d or "type" in d:
-        return {"tipo": "capa", "nombre": d.get("name"), "geometria": d.get("geometryType"), "max_registros": d.get("maxRecordCount"),
-                "capacidades": d.get("capabilities"), "descripcion": (d.get("description") or "")[:500],
-                "campos": [{"nombre": f["name"], "alias": f.get("alias"), "tipo": f["type"].replace("esriFieldType", "")} for f in d.get("fields") or []],
-                "extension": d.get("extent"), "derechos": d.get("copyrightText")}
+        return {
+            "tipo": "capa",
+            "nombre": d.get("name"),
+            "geometria": d.get("geometryType"),
+            "max_registros": d.get("maxRecordCount"),
+            "capacidades": d.get("capabilities"),
+            "descripcion": (d.get("description") or "")[:500],
+            "campos": [
+                {"nombre": f["name"], "alias": f.get("alias"), "tipo": f["type"].replace("esriFieldType", "")}
+                for f in d.get("fields") or []
+            ],
+            "extension": d.get("extent"),
+            "derechos": d.get("copyrightText"),
+        }
     return {"tipo": "desconocido", "respuesta": {k: d[k] for k in list(d)[:20]}}
 
 
@@ -149,6 +218,7 @@ def _esri_a_geojson(f: dict, tipo: str) -> dict:
         geom = {"type": "MultiLineString", "coordinates": g["paths"]}
     elif "rings" in g:
         from shapely.geometry import LinearRing, MultiPolygon, Polygon, mapping
+
         exteriores, huecos = [], []
         for r in g["rings"]:
             if len(r) < 4:
@@ -168,10 +238,18 @@ def _esri_a_geojson(f: dict, tipo: str) -> dict:
     return {"type": "Feature", "properties": f.get("attributes", {}), "geometry": geom}
 
 
-def descargar_arcgis(url_capa: str, bbox=None, donde: str = "1=1", campos: str = "*", salida: str | None = None,
-                     carpeta: str | None = None, maximo: int = 200000) -> dict:
+def descargar_arcgis(
+    url_capa: str,
+    bbox=None,
+    donde: str = "1=1",
+    campos: str = "*",
+    salida: str | None = None,
+    carpeta: str | None = None,
+    maximo: int = 200000,
+) -> dict:
     """Descarga una capa de un servicio ArcGIS REST (MapServer o FeatureServer), filtrada por zona y atributos."""
     import geopandas as gpd
+
     url_capa = url_capa.rstrip("/")
     with _cliente(120) as c:
         info = _json(c.get(url_capa, params={"f": "json"}), "El servicio ArcGIS")
@@ -181,8 +259,14 @@ def descargar_arcgis(url_capa: str, bbox=None, donde: str = "1=1", campos: str =
         q = {"where": donde or "1=1", "outFields": campos, "returnGeometry": "true", "outSR": "4326", "f": "json"}
         if bbox:
             w, s, e, n = _bbox(bbox)
-            q.update({"geometry": f"{w},{s},{e},{n}", "geometryType": "esriGeometryEnvelope", "inSR": "4326",
-                      "spatialRel": "esriSpatialRelIntersects"})
+            q.update(
+                {
+                    "geometry": f"{w},{s},{e},{n}",
+                    "geometryType": "esriGeometryEnvelope",
+                    "inSR": "4326",
+                    "spatialRel": "esriSpatialRelIntersects",
+                }
+            )
         ids = _json(c.post(f"{url_capa}/query", data={**q, "returnIdsOnly": "true"}), "La consulta")
         if "error" in ids:
             raise RuntimeError(f"Consulta rechazada: {ids['error']}")
@@ -212,13 +296,18 @@ def descargar_arcgis(url_capa: str, bbox=None, donde: str = "1=1", campos: str =
 
         feats = []
         for i in range(0, len(todos), min(lote, 1000)):
-            feats += [_esri_a_geojson(f, info.get("geometryType")) for f in pedir(todos[i:i + min(lote, 1000)])]
+            feats += [_esri_a_geojson(f, info.get("geometryType")) for f in pedir(todos[i : i + min(lote, 1000)])]
     gdf = gpd.GeoDataFrame.from_features(feats, crs="EPSG:4326")
     from .locales import guardar
+
     destino = salida or str(_carpeta(carpeta) / f"{_nombre_archivo(info.get('name', 'capa'))}.shp")
     g = guardar(gdf, destino)
-    _nota_fuente(Path(g["guardado"]), info.get("copyrightText") or urlparse(url_capa).netloc, url_capa,
-                 {"Filtro": donde, "Zona (oeste, sur, este, norte)": bbox, "Elementos": len(gdf)})
+    _nota_fuente(
+        Path(g["guardado"]),
+        info.get("copyrightText") or urlparse(url_capa).netloc,
+        url_capa,
+        {"Filtro": donde, "Zona (oeste, sur, este, norte)": bbox, "Elementos": len(gdf)},
+    )
     return {**g, "elementos": len(gdf), "campo_id": oid, "crs": "EPSG:4326"}
 
 
@@ -240,7 +329,10 @@ def capas_wms(url: str) -> dict:
 
 
 # --------------------------------------------------------------------------------------- imágenes (STAC)
-def _firmar_planetary(href: str, coleccion: str, cache={}) -> str:
+_SAS: dict = {}
+
+
+def _firmar_planetary(href: str, coleccion: str, cache: dict = _SAS) -> str:
     tok = cache.get(coleccion)
     if not tok or tok[1] < time.time():
         with _cliente() as c:
@@ -249,12 +341,23 @@ def _firmar_planetary(href: str, coleccion: str, cache={}) -> str:
     return f"{href}?{tok[0]}"
 
 
-def buscar_imagenes(bbox, fecha_inicio: str, fecha_fin: str, nubes_max: float = 20, coleccion: str = "sentinel-2-c1-l2a",
-                    limite: int = 10, catalogo_stac: str = "earth-search") -> dict:
+def buscar_imagenes(
+    bbox,
+    fecha_inicio: str,
+    fecha_fin: str,
+    nubes_max: float = 20,
+    coleccion: str = "sentinel-2-c1-l2a",
+    limite: int = 10,
+    catalogo_stac: str = "earth-search",
+) -> dict:
     """Busca escenas satelitales (Sentinel-2 por defecto) que cubran tu zona, ordenadas por menos nubes."""
     base = PLANETARY if catalogo_stac == "planetary" else EARTH_SEARCH
-    cuerpo = {"collections": [coleccion], "bbox": list(_bbox(bbox)), "datetime": f"{fecha_inicio}T00:00:00Z/{fecha_fin}T23:59:59Z",
-              "limit": min(int(limite) * 3, 100)}
+    cuerpo = {
+        "collections": [coleccion],
+        "bbox": list(_bbox(bbox)),
+        "datetime": f"{fecha_inicio}T00:00:00Z/{fecha_fin}T23:59:59Z",
+        "limit": min(int(limite) * 3, 100),
+    }
     if nubes_max is not None and nubes_max < 100:
         cuerpo["query"] = {"eo:cloud_cover": {"lt": nubes_max}}
     with _cliente() as c:
@@ -263,10 +366,20 @@ def buscar_imagenes(bbox, fecha_inicio: str, fecha_fin: str, nubes_max: float = 
             raise RuntimeError(f"El catálogo de imágenes respondió {r.status_code}: {r.text[:200]}")
         items = _json(r, "El catálogo de imágenes").get("features", [])
     items.sort(key=lambda i: i["properties"].get("eo:cloud_cover", 0))
-    return {"catalogo": catalogo_stac, "coleccion": coleccion, "escenas": [{
-        "id": i["id"], "fecha": i["properties"].get("datetime", "")[:10], "nubes_%": round(i["properties"].get("eo:cloud_cover", -1), 1),
-        "satelite": i["properties"].get("platform"), "bandas": sorted(k for k, a in i["assets"].items() if "image" in (a.get("type") or "")),
-    } for i in items[:limite]]}
+    return {
+        "catalogo": catalogo_stac,
+        "coleccion": coleccion,
+        "escenas": [
+            {
+                "id": i["id"],
+                "fecha": i["properties"].get("datetime", "")[:10],
+                "nubes_%": round(i["properties"].get("eo:cloud_cover", -1), 1),
+                "satelite": i["properties"].get("platform"),
+                "bandas": sorted(k for k, a in i["assets"].items() if "image" in (a.get("type") or "")),
+            }
+            for i in items[:limite]
+        ],
+    }
 
 
 def _item(coleccion: str, item_id: str, catalogo_stac: str) -> dict:
@@ -279,8 +392,15 @@ def _item(coleccion: str, item_id: str, catalogo_stac: str) -> dict:
         return _json(r, "El catálogo de imágenes")
 
 
-def descargar_imagen(item_id: str, bbox, bandas: list[str] | None = None, coleccion: str = "sentinel-2-c1-l2a",
-                     catalogo_stac: str = "earth-search", carpeta: str | None = None, compuesto: bool = True) -> dict:
+def descargar_imagen(
+    item_id: str,
+    bbox,
+    bandas: list[str] | None = None,
+    coleccion: str = "sentinel-2-c1-l2a",
+    catalogo_stac: str = "earth-search",
+    carpeta: str | None = None,
+    compuesto: bool = True,
+) -> dict:
     """Descarga SOLO tu zona de las bandas pedidas (lee los COG por partes) y arma un compuesto multibanda."""
     import numpy as np
     import rasterio
@@ -308,8 +428,17 @@ def descargar_imagen(item_id: str, bbox, bandas: list[str] | None = None, colecc
                     datos = src.read(1, window=ven, boundless=True, fill_value=0)
                     forma = datos.shape
                     perfil = src.profile.copy()
-                    perfil.update(driver="GTiff", width=forma[1], height=forma[0], transform=src.window_transform(ven), count=1,
-                                  compress="deflate", tiled=True, blockxsize=256, blockysize=256)
+                    perfil.update(
+                        driver="GTiff",
+                        width=forma[1],
+                        height=forma[0],
+                        transform=src.window_transform(ven),
+                        count=1,
+                        compress="deflate",
+                        tiled=True,
+                        blockxsize=256,
+                        blockysize=256,
+                    )
                     perfil.pop("photometric", None)
                 else:
                     datos = src.read(1, window=ven, out_shape=forma, boundless=True, fill_value=0, resampling=Resampling.bilinear)
@@ -327,8 +456,12 @@ def descargar_imagen(item_id: str, bbox, bandas: list[str] | None = None, colecc
                 out.write(p.astype(tipo), i)
                 out.set_band_description(i, bandas[i - 1])
         res["compuesto"] = str(f)
-    _nota_fuente(Path(salidas[0]), f"{coleccion} ({catalogo_stac})", f"{item_id}", {"Fecha": it["properties"].get("datetime"),
-                 "Nubes %": it["properties"].get("eo:cloud_cover"), "Bandas": ", ".join(bandas)})
+    _nota_fuente(
+        Path(salidas[0]),
+        f"{coleccion} ({catalogo_stac})",
+        f"{item_id}",
+        {"Fecha": it["properties"].get("datetime"), "Nubes %": it["properties"].get("eo:cloud_cover"), "Bandas": ", ".join(bandas)},
+    )
     return res
 
 
@@ -363,23 +496,51 @@ def dem_copernicus(bbox, salida: str | None = None, carpeta: str | None = None, 
     nodata = perfil.get("nodata")
     if nodata is None:
         nodata = -9999.0
-    perfil.update(driver="GTiff", height=datos.shape[1], width=datos.shape[2], transform=trans, compress="deflate", tiled=True,
-                  blockxsize=256, blockysize=256, nodata=nodata)
+    perfil.update(
+        driver="GTiff",
+        height=datos.shape[1],
+        width=datos.shape[2],
+        transform=trans,
+        compress="deflate",
+        tiled=True,
+        blockxsize=256,
+        blockysize=256,
+        nodata=nodata,
+    )
     destino = ruta_libre(salida or _carpeta(carpeta) / "dem_copernicus_30m.tif")
     if crs_salida:
-        from rasterio.warp import Resampling, calculate_default_transform, reproject
         import numpy as np
+        from rasterio.warp import Resampling, calculate_default_transform, reproject
+
         t2, w2, h2 = calculate_default_transform(perfil["crs"], crs_salida, datos.shape[2], datos.shape[1], w, s, e, n, resolution=30)
         out = np.full((1, h2, w2), nodata, dtype=datos.dtype)
-        reproject(datos, out, src_transform=trans, src_crs=perfil["crs"], dst_transform=t2, dst_crs=crs_salida,
-                  resampling=Resampling.bilinear, src_nodata=nodata, dst_nodata=nodata)
+        reproject(
+            datos,
+            out,
+            src_transform=trans,
+            src_crs=perfil["crs"],
+            dst_transform=t2,
+            dst_crs=crs_salida,
+            resampling=Resampling.bilinear,
+            src_nodata=nodata,
+            dst_nodata=nodata,
+        )
         perfil.update(crs=crs_salida, transform=t2, width=w2, height=h2)
         datos = out
     with rasterio.open(destino, "w", **perfil) as o:
         o.write(datos)
-    _nota_fuente(destino, "Copernicus DEM GLO-30, ESA (© DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018)",
-                 "https://registry.opendata.aws/copernicus-dem/", {"Zona": [w, s, e, n], "CRS": str(perfil["crs"])})
-    return {"guardado": str(destino), "mosaicos": len(urls), "crs": str(perfil["crs"]), "tamano_px": [int(perfil["width"]), int(perfil["height"])]}
+    _nota_fuente(
+        destino,
+        "Copernicus DEM GLO-30, ESA (© DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018)",
+        "https://registry.opendata.aws/copernicus-dem/",
+        {"Zona": [w, s, e, n], "CRS": str(perfil["crs"])},
+    )
+    return {
+        "guardado": str(destino),
+        "mosaicos": len(urls),
+        "crs": str(perfil["crs"]),
+        "tamano_px": [int(perfil["width"]), int(perfil["height"])],
+    }
 
 
 def cobertura_worldcover(bbox, salida: str | None = None, carpeta: str | None = None) -> dict:
@@ -406,22 +567,58 @@ def cobertura_worldcover(bbox, salida: str | None = None, carpeta: str | None = 
     destino = ruta_libre(salida or _carpeta(carpeta) / f"worldcover_{anio}_10m.tif")
     with rasterio.open(destino, "w", **perfil) as o:
         o.write(datos)
-    _nota_fuente(destino, f"ESA WorldCover 10 m {anio} (CC BY 4.0)", "https://esa-worldcover.org", {
-        "Clases": "10 árboles, 20 arbustos, 30 pastos, 40 cultivos, 50 urbano, 60 suelo desnudo, 70 nieve, 80 agua, 90 humedal, 95 manglar, 100 musgo"})
-    return {"guardado": str(destino), "clases": {10: "Árboles", 20: "Arbustos", 30: "Pastizal", 40: "Cultivos", 50: "Urbano",
-            60: "Suelo desnudo o poca vegetación", 70: "Nieve y hielo", 80: "Agua", 90: "Humedal", 95: "Manglar", 100: "Musgos y líquenes"}}
+    _nota_fuente(
+        destino,
+        f"ESA WorldCover 10 m {anio} (CC BY 4.0)",
+        "https://esa-worldcover.org",
+        {
+            "Clases": "10 árboles, 20 arbustos, 30 pastos, 40 cultivos, 50 urbano, 60 suelo desnudo, 70 nieve, 80 agua, "
+            "90 humedal, 95 manglar, 100 musgo"
+        },
+    )
+    return {
+        "guardado": str(destino),
+        "clases": {
+            10: "Árboles",
+            20: "Arbustos",
+            30: "Pastizal",
+            40: "Cultivos",
+            50: "Urbano",
+            60: "Suelo desnudo o poca vegetación",
+            70: "Nieve y hielo",
+            80: "Agua",
+            90: "Humedal",
+            95: "Manglar",
+            100: "Musgos y líquenes",
+        },
+    }
 
 
 # ----------------------------------------------------------------------------------------- OpenStreetMap
 TEMAS_OSM = {
-    "vias": ['way["highway"]'], "rios": ['way["waterway"]'], "lagos": ['way["natural"="water"]'],
-    "poblados": ['node["place"~"city|town|village|hamlet|locality"]'], "edificios": ['way["building"]'],
+    "vias": ['way["highway"]'],
+    "rios": ['way["waterway"]'],
+    "lagos": ['way["natural"="water"]'],
+    "poblados": ['node["place"~"city|town|village|hamlet|locality"]'],
+    "edificios": ['way["building"]'],
     "minas": ['way["landuse"="quarry"]', 'node["man_made"~"mineshaft|adit"]', 'way["industrial"="mine"]', 'node["historic"="mine"]'],
-    "ferrocarril": ['way["railway"]'], "colegios": ['node["amenity"="school"]', 'way["amenity"="school"]'],
-    "salud": ['node["amenity"~"hospital|clinic|doctors"]', 'way["amenity"~"hospital|clinic"]'], "puentes": ['way["bridge"]'],
-    "cumbres": ['node["natural"~"peak|volcano"]'], "lineas_electricas": ['way["power"="line"]'],
+    "ferrocarril": ['way["railway"]'],
+    "colegios": ['node["amenity"="school"]', 'way["amenity"="school"]'],
+    "salud": ['node["amenity"~"hospital|clinic|doctors"]', 'way["amenity"~"hospital|clinic"]'],
+    "puentes": ['way["bridge"]'],
+    "cumbres": ['node["natural"~"peak|volcano"]'],
+    "lineas_electricas": ['way["power"="line"]'],
 }
 POLIGONALES = ("building", "natural", "landuse", "amenity", "area", "leisure", "industrial")
+
+
+def _motivo_overpass(r: httpx.Response) -> str:
+    """Overpass a veces responde 200 con una página HTML de error: se extrae el mensaje legible."""
+    import re
+
+    m = re.search(r"<strong[^>]*>(.*?)</strong>\s*(.*?)</p>", r.text, re.S)
+    texto = " ".join(" ".join(m.groups()).split()) if m else " ".join(re.sub(r"<[^>]+>", " ", r.text).split())
+    return f"HTTP {r.status_code} {texto[:120]}"
 
 
 def descargar_osm(bbox, tema: str | None = None, etiqueta: str | None = None, carpeta: str | None = None) -> dict:
@@ -441,24 +638,58 @@ def descargar_osm(bbox, tema: str | None = None, etiqueta: str | None = None, ca
     else:
         raise ValueError("Indica 'tema' o 'etiqueta'")
     q = f"[out:json][timeout:180];({''.join(f'{c}({s},{w},{n},{e});' for c in consultas)});out geom;"
-    datos, error = None, None
-    with _cliente(200) as c:
-        for url in OVERPASS:
-            try:
-                r = c.post(url, data={"data": q})
-                if r.status_code == 200:
-                    datos = _json(r, "Overpass")
-                    break
-                error = f"{url}: {r.status_code}"
-            except (httpx.HTTPError, RuntimeError) as ex:
-                error = f"{url}: {ex}"
+    datos, errores = None, []
+    vivos = overpass_vivos()
+    orden = vivos + [u for u in OVERPASS if u not in vivos]
+    with _cliente(httpx.Timeout(200, connect=10)) as c:
+        for _ronda in range(2):  # los servidores saturados suelen liberarse en segundos
+            for url in orden:
+                try:
+                    r = c.post(url, data={"data": q})
+                    if r.status_code == 200 and r.text.lstrip().startswith("{"):
+                        datos = r.json()
+                        break
+                    errores.append(f"{urlparse(url).netloc}: {_motivo_overpass(r)}")
+                except httpx.HTTPError as ex:
+                    errores.append(f"{urlparse(url).netloc}: {type(ex).__name__}")
+            if datos is not None:
+                break
+            time.sleep(5)
     if datos is None:
-        raise RuntimeError(f"Overpass no respondió ({error}); intenta en unos minutos o con una zona menor")
+        _OVERPASS_CACHE.clear()
+        raise RuntimeError(
+            "Los servidores de OpenStreetMap (Overpass) están saturados o caídos ahora: "
+            + "; ".join(errores[-4:])
+            + ". Intenta en unos minutos o con una zona menor"
+        )
+    if datos.get("remark"):  # Overpass avisa así cuando corta la consulta por tiempo o memoria
+        raise RuntimeError(f"Overpass cortó la consulta: {datos['remark'][:200]}. Usa una zona menor")
     pts, lin, pol = [], [], []
     for el in datos.get("elements", []):
         tags = {k[:60]: str(v)[:250] for k, v in (el.get("tags") or {}).items()}
-        props = {"osm_id": el["id"], "nombre": tags.get("name"), **{k: tags.get(k) for k in ("highway", "waterway", "place", "natural",
-                 "landuse", "building", "amenity", "railway", "man_made", "industrial", "power", "ele", "surface") if k in tags}}
+        props = {
+            "osm_id": el["id"],
+            "nombre": tags.get("name"),
+            **{
+                k: tags.get(k)
+                for k in (
+                    "highway",
+                    "waterway",
+                    "place",
+                    "natural",
+                    "landuse",
+                    "building",
+                    "amenity",
+                    "railway",
+                    "man_made",
+                    "industrial",
+                    "power",
+                    "ele",
+                    "surface",
+                )
+                if k in tags
+            },
+        }
         if el["type"] == "node":
             pts.append({**props, "geometry": Point(el["lon"], el["lat"])})
         elif el["type"] == "way" and el.get("geometry"):
@@ -469,6 +700,7 @@ def descargar_osm(bbox, tema: str | None = None, etiqueta: str | None = None, ca
             elif len(xy) >= 2:
                 lin.append({**props, "geometry": LineString(xy)})
     from .locales import guardar
+
     base = _carpeta(carpeta)
     nombre = _nombre_archivo(tema or etiqueta, 30)
     res = {}
@@ -481,8 +713,9 @@ def descargar_osm(bbox, tema: str | None = None, etiqueta: str | None = None, ca
 
 
 # ------------------------------------------------------------------------------------------- descarga simple
-def descargar_archivo(url: str, carpeta: str | None = None, nombre: str | None = None, descomprimir: bool = True,
-                      max_mb: float = 3000) -> dict:
+def descargar_archivo(
+    url: str, carpeta: str | None = None, nombre: str | None = None, descomprimir: bool = True, max_mb: float = 3000
+) -> dict:
     """Descarga un archivo de datos (TIF, ZIP de shapefile, GPKG, CSV, NetCDF...). Bloquea programas y scripts."""
     destino_dir = _carpeta(carpeta)
     with _cliente(600) as c, c.stream("GET", url) as r:
@@ -492,6 +725,7 @@ def descargar_archivo(url: str, carpeta: str | None = None, nombre: str | None =
         n = Path((nombre or sugerido or "descarga").replace("\\", "/")).name  # nunca rutas dentro del nombre
         if "filename*=" in cd and not nombre:
             from urllib.parse import unquote
+
             n = Path(unquote(cd.split("filename*=")[-1].split("''")[-1].strip('"; '))).name or n
         if not extension_permitida(n):
             raise PermissionError(f"'{n}' no parece un archivo de datos; por seguridad no se descarga")
@@ -526,6 +760,11 @@ def probar_fuentes(timeout: float = 20) -> list[dict]:
     with _cliente(timeout) as c:
         for f in catalogo():
             u = f.get("prueba") or f.get("url")
+            if f["id"] == "openstreetmap":  # hay varios servidores: basta con que uno responda
+                _OVERPASS_CACHE.clear()
+                vivos = overpass_vivos()
+                out.append({"fuente": f["id"], "estado": 200 if vivos != list(OVERPASS) or _OVERPASS_CACHE.get("lista") else 0})
+                continue
             if not u:
                 continue
             try:

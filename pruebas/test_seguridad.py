@@ -1,4 +1,5 @@
 """Reglas de seguridad: nunca sobrescribir y descomprimir sin sorpresas."""
+
 import zipfile
 
 import pytest
@@ -26,9 +27,20 @@ def test_ruta_libre_crea_carpeta(tmp_path):
     assert destino.parent.is_dir()
 
 
-@pytest.mark.parametrize("nombre,ok", [("geologia.zip", True), ("dem.TIF", True), ("datos.geojson", True),
-                                       ("tabla.xlsx", True), ("virus.exe", False), ("script.py", False),
-                                       ("mapa.tif.exe", False), ("sin_extension", False), ("x.js", False)])
+@pytest.mark.parametrize(
+    "nombre,ok",
+    [
+        ("geologia.zip", True),
+        ("dem.TIF", True),
+        ("datos.geojson", True),
+        ("tabla.xlsx", True),
+        ("virus.exe", False),
+        ("script.py", False),
+        ("mapa.tif.exe", False),
+        ("sin_extension", False),
+        ("x.js", False),
+    ],
+)
 def test_extension_permitida(nombre, ok):
     assert extension_permitida(nombre) is ok
 

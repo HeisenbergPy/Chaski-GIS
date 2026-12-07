@@ -1,5 +1,6 @@
 """Puentes: elección de programa, QGIS sin conexión y el trabajador arcpy persistente (con un arcpy simulado, así
 corre en cualquier PC sin ArcGIS)."""
+
 import json
 import sys
 import textwrap
@@ -115,10 +116,34 @@ def test_trabajador_compatible_con_python2():
     """El trabajador también corre en ArcMap (Python 2.7): no debe usar f-strings ni anotaciones."""
     import ast
     import pathlib
+
     codigo = (pathlib.Path(puentes.__file__).with_name("arcgis_trabajador.py")).read_text(encoding="utf-8")
     arbol = ast.parse(codigo)
     assert not [n for n in ast.walk(arbol) if isinstance(n, ast.JoinedStr)], "f-strings no existen en Python 2.7"
-    assert not [n for n in ast.walk(arbol) if isinstance(n, (ast.AnnAssign,)) or
-                (isinstance(n, ast.FunctionDef) and (n.returns or any(a.annotation for a in n.args.args)))]
+    assert not [
+        n
+        for n in ast.walk(arbol)
+        if isinstance(n, (ast.AnnAssign,)) or (isinstance(n, ast.FunctionDef) and (n.returns or any(a.annotation for a in n.args.args)))
+    ]
     assert "nonlocal" not in codigo and ":=" not in codigo
     json.dumps({"ok": True})
+
+
+def test_trabajador_se_cierra_si_no_se_usa(tmp_path, monkeypatch):
+    import time
+
+    (tmp_path / "arcpy.py").write_text(ARCPY_FALSO, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    monkeypatch.setenv("CHASKI_ARCGIS_INACTIVO", str(2 / 60))  # 2 segundos
+    t = puentes.Trabajador("ArcGIS de prueba", lambda: sys.executable)
+    try:
+        t.llamar("ping")
+        assert t.vivo()
+        for _ in range(20):
+            if not t.vivo():
+                break
+            time.sleep(0.5)
+        assert not t.vivo(), "debió cerrarse solo para liberar la licencia"
+        assert t.llamar("ping")["ok"] is True  # y vuelve a abrir cuando se necesita
+    finally:
+        t.cerrar()

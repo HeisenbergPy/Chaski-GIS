@@ -1,4 +1,4 @@
-# Chaski GIS by AndeanX: pruebas en cada cambio y revisión semanal de que las fuentes de datos sigan respondiendo
+# Chaski GIS by AndeanX: estilo y pruebas en cada cambio, y revisión semanal de que las fuentes de datos respondan
 name: pruebas
 on:
   push:
@@ -11,8 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - name: Estilo del código
+        run: uvx ruff check src pruebas qgis_plugin
       - run: uv venv --python 3.12
       - run: uv pip install -e ".[pruebas]"
-      - run: .venv/Scripts/python -m pytest -q pruebas
+      - name: Pruebas
+        run: .venv/Scripts/python -m pytest -q
       - name: Fuentes de datos
-        run: .venv/Scripts/python -c "from chaski_gis.web import probar_fuentes; import json; r=probar_fuentes(); print(json.dumps(r, indent=1)); caidas=[x for x in r if x['estado']!=200]; print('caídas:', caidas)"
+        run: .venv/Scripts/chaski-gis diagnostico

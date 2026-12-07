@@ -145,11 +145,11 @@ fuentes:
 
   - id: chirps
     nombre: CHIRPS (precipitación)
-    descripcion: Lluvia diaria y mensual de 5 km desde 1981, mundial, en GeoTIFF y NetCDF
+    descripcion: Lluvia diaria y mensual de 5 km desde 1981, mundial, en GeoTIFF y NetCDF (versiones 2.0 y 3.0)
     temas: [precipitacion, lluvia, clima, sequias, series de tiempo]
     region: [mundo, peru]
     tipo: portal
-    url: https://data.chc.ucsb.edu/products/CHIRPS-2.0/
+    url: https://data.chc.ucsb.edu/products/CHIRPS/
     licencia: Dominio público (citar Funk et al., 2015)
 
   - id: nasa-earthdata
