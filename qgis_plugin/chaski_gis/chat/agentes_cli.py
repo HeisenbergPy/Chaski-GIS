@@ -195,7 +195,10 @@ class AgenteCLI:
         elif t == "assistant":
             for b in (d.get("message") or {}).get("content") or []:
                 if b.get("type") == "text" and b.get("text", "").strip():
-                    self._ev("texto", texto=b["text"])
+                    if _es_limite(b["text"]):
+                        self._error_unico(b["text"])
+                    else:
+                        self._ev("texto", texto=b["text"])
                 elif b.get("type") == "tool_use":
                     self._ev("herramienta", id=b.get("id"), nombre=self._sin_prefijo(b.get("name", "")), argumentos=b.get("input") or {})
         elif t == "user":
@@ -221,7 +224,7 @@ class AgenteCLI:
         elif t == "result":
             self.sesion = d.get("session_id") or self.sesion
             if d.get("is_error"):
-                self._ev("error", texto=str(d.get("result") or d.get("subtype")))
+                self._error_unico(str(d.get("result") or d.get("subtype")))
             return True
         return t == "assistant"
 
@@ -261,7 +264,9 @@ class AgenteCLI:
             texto = (interno.get("error") or {}).get("message") or texto
         except (ValueError, AttributeError):
             pass
-        if "newer version" in texto or "upgrade" in texto.lower():
+        if _es_limite(texto):
+            texto = f"Se acabó el límite de uso de tu plan ({texto.strip()}). Cambia de agente, por ejemplo a Gemini gratis, o espera."
+        elif "newer version" in texto or "upgrade" in texto.lower():
             texto += " Actualiza el agente o elige otro modelo en la lista."
         if texto not in self._errores:
             self._errores.add(texto)
@@ -327,3 +332,8 @@ def modelos_codex() -> list[str]:
     filas = d.get("models", []) if isinstance(d, dict) else d
     ids = [m.get("slug") or m.get("id") for m in filas if isinstance(m, dict)]
     return [i for i in ids if i and "review" not in i and "reserve" not in i]
+
+
+def _es_limite(texto: str) -> bool:
+    t = texto.lower()
+    return ("limit" in t and ("reset" in t or "hit your" in t)) or "usage limit" in t
