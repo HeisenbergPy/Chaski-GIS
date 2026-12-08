@@ -425,6 +425,7 @@ class PanelChat(QDockWidget):
             ("Datos", "¿Qué capas tengo y en qué sistema de coordenadas están?"),
             ("Geoproceso", "Recorta la geología con mi área de estudio y guárdala en un archivo nuevo"),
             ("Relieve", "Baja el DEM de Copernicus de mi zona y haz un mapa de pendientes"),
+            ("Imagen", "Pon de fondo la imagen satelital con más detalle para mi zona"),
             ("Mapa", "Arma un mapa A3 con la leyenda ordenada y expórtalo en PDF"),
         ]
         caja = QFrame()

@@ -87,6 +87,7 @@ los servicios geográficos públicos.
 | **Tres programas, un solo lenguaje** | QGIS 3 y 4 en vivo, ArcGIS Pro (Python 3) y ArcMap 10.x (Python 2.7). Un `.mxd` se envía solo a ArcMap. |
 | **Datos oficiales del Perú** | Consulta directa a GEOCATMIN, IDEP, SNIRH, SENAMHI y SIGRID, recortada a tu zona y guardada en SHP o TIF. |
 | **Datos globales** | Copernicus DEM, Sentinel-2, Landsat, WorldCover y OpenStreetMap, sin descargar escenas completas. |
+| **Imagen satelital nítida** | Mide en tu zona hasta qué zoom tienen imagen real Google, Bing y Esri y carga la más nítida (hasta ≈0,15 m por píxel donde exista). |
 | **Uniones confiables** | Antes de unir tablas reporta coincidencias, faltantes y duplicados; trata `"001"` y `1` como la misma clave. |
 | **Revisión visual** | Devuelve al chat la imagen del mapa o del layout para corregirlo antes de exportar. |
 | **Rendimiento** | arcpy queda cargado: la primera orden tarda unos 20 s y las siguientes menos de 1 s. Se libera solo tras 15 min sin uso. |
@@ -363,7 +364,7 @@ que el cliente pida confirmación solo cuando corresponde.
 | `web_osm` | Vías, ríos, lagunas, poblados, minas y más de OpenStreetMap |
 | `web_descargar_archivo` | Descarga segura de un archivo de datos con descompresión |
 | `qgis_estado`, `qgis_capas`, `qgis_info_capa` | Proyecto, capas y detalle de cada capa |
-| `qgis_cargar`, `qgis_cargar_servicio` | Archivos y servicios WMS, WFS, XYZ y ArcGIS REST |
+| `qgis_cargar`, `qgis_cargar_servicio` | Archivos, servicios WMS, WFS, XYZ y ArcGIS REST, e imagen satelital de alta resolución (`tipo="satelite"`) |
 | `qgis_atributos`, `qgis_valores`, `qgis_seleccionar` | Atributos, valores únicos y selección por expresión |
 | `qgis_actualizar_campo` | Calculadora de campos, en una copia por defecto |
 | `qgis_buscar_algoritmos`, `qgis_ayuda_algoritmo`, `qgis_algoritmo` | Cualquier algoritmo de Processing: QGIS, GDAL, GRASS y SAGA |
@@ -404,6 +405,7 @@ le dan contexto sin gastar llamadas.
 | CENEPRED (SIGRID) | Peligro, vulnerabilidad y riesgo | ArcGIS REST | Pública, con cita |
 | Copernicus DEM GLO-30 | Elevación mundial de 30 m | COG en AWS | Libre con atribución |
 | Sentinel-2 L2A | Imágenes de 10 m | STAC (Earth Search) | Libre con atribución |
+| Google, Bing y Esri World Imagery | Imagen satelital de 0,15 a 1,2 m para ver y digitalizar | Teselas XYZ en línea | Ver y usar en mapas con crédito; sin descarga masiva |
 | ESA WorldCover | Cobertura del suelo de 10 m | STAC (Planetary Computer) | CC BY 4.0 |
 | Planetary Computer | Landsat, Sentinel-1, MODIS, NASADEM y más | STAC | Según la colección |
 | OpenStreetMap | Vías, ríos, poblados, minas, servicios | Overpass, con servidores de respaldo | ODbL |
@@ -487,7 +489,7 @@ GitHub Actions revisa el estilo con ruff y ejecuta las pruebas en cada cambio.
 .venv/Scripts/python -m pytest
 ```
 
-La prueba de integración con QGIS levanta QGIS sin interfaz y ejecuta 32 órdenes reales:
+La prueba de integración con QGIS levanta QGIS sin interfaz y ejecuta más de 40 órdenes reales:
 
 ```bash
 set CHASKI_CONEXION=%TEMP%\chaski_prueba

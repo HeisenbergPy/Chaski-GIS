@@ -84,6 +84,20 @@ fuentes:
     prueba: https://earth-search.aws.element84.com/v1/collections/sentinel-2-c1-l2a
     licencia: Copernicus Sentinel data (uso libre con atribución)
 
+  - id: satelite_alta_resolucion
+    nombre: Imagen satelital de alta resolución (Google, Bing, Esri)
+    descripcion: >-
+      Mosaicos en línea de 0,15 a 1,2 m por píxel para ver y digitalizar (casas, caminos, canteras, tajos, cultivos);
+      el detalle cambia por lugar, así que con capa "auto" se mide en la zona y se carga el más nítido. Sin bandas ni
+      fecha por píxel: para análisis o índices usa Sentinel-2
+    temas: [imagenes satelitales, satelite, alta resolucion, fondo, mapa base, google, bing, esri, digitalizar, ortofoto]
+    region: [mundo, peru]
+    tipo: xyz
+    herramienta: qgis_cargar_servicio (tipo="satelite", capa="auto")
+    url: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer
+    prueba: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer?f=json
+    licencia: Solo para ver y para mapas con su crédito (Google, Microsoft o Esri); no permite descarga masiva
+
   - id: worldcover
     nombre: ESA WorldCover 10 m
     descripcion: Mapa mundial de cobertura del suelo de 10 m (2021) con 11 clases

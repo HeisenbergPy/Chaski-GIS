@@ -366,3 +366,15 @@ def test_seccion_columna_estratigrafica_y_convenciones(dem_plano, tmp_path):
     assert [c["unidad"] for c in r["columna_usada"]] == ["Ki-jo", "Ki-vi"]
     assert r["pliegues_cortados"][0]["tipo"] == "Anticlinal" and r["medidas_usadas"] == 1
     assert (tmp_path / "sec.png").exists()
+
+
+def test_crear_puntos_con_coordenadas_en_texto(tmp_path):
+    """Algunos modelos mandan las coordenadas como texto: antes los puntos quedaban en (7, 8)."""
+    import geopandas as gpd
+
+    from chaski_gis.analisis import crear
+
+    r = crear("puntos", ["780500, 9201000", "785200 9206300", [790100, 9209800]], "EPSG:32717", salida=str(tmp_path / "p.gpkg"))
+    g = gpd.read_file(tmp_path / "p.gpkg")
+    assert r["elementos"] == 3 and g.geometry.x.tolist() == [780500, 785200, 790100]
+    assert g.geometry.y.tolist() == [9201000, 9206300, 9209800]

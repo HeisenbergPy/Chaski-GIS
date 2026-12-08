@@ -58,7 +58,7 @@ from qgis.PyQt.QtCore import QSettings, QSize, QSizeF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QFont
 from qgis.PyQt.QtXml import QDomDocument
 
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 TIPOS_CAPA = {"source", "vector", "raster", "layer", "multilayer", "mesh", "pointcloud", "vectortile"}
 EXT_RASTER = {".tif", ".tiff", ".img", ".vrt", ".asc", ".jp2", ".nc", ".hdf", ".dem", ".bil", ".hgt", ".grd", ".sid", ".ecw"}
 DRIVERS = {
@@ -208,6 +208,25 @@ def _tipo_campo(tipo):
         }[tipo]
 
 
+# nombres que los modelos suelen pedir (de matplotlib o en castellano) y que QGIS no trae
+RAMPAS_COMUNES = {
+    "terrain": "#2f6b3a,#6fa35a,#c8d79a,#e9dca0,#c49a6c,#8a6a52,#f4f1ee",
+    "terreno": "#2f6b3a,#6fa35a,#c8d79a,#e9dca0,#c49a6c,#8a6a52,#f4f1ee",
+    "elevacion": "#2f6b3a,#6fa35a,#c8d79a,#e9dca0,#c49a6c,#8a6a52,#f4f1ee",
+    "hipsometrica": "#2f6b3a,#6fa35a,#c8d79a,#e9dca0,#c49a6c,#8a6a52,#f4f1ee",
+    "altitud": "#2f6b3a,#6fa35a,#c8d79a,#e9dca0,#c49a6c,#8a6a52,#f4f1ee",
+    "pendiente": "#1a9850,#91cf60,#d9ef8b,#fee08b,#fc8d59,#d73027",
+    "slope": "#1a9850,#91cf60,#d9ef8b,#fee08b,#fc8d59,#d73027",
+    "ndvi": "#a50026,#f46d43,#fee08b,#d9ef8b,#66bd63,#006837",
+    "agua": "#f7fbff,#c6dbef,#6baed6,#2171b5,#08306b",
+    "gray": "#000000,#ffffff",
+    "grey": "#000000,#ffffff",
+    "grises": "#000000,#ffffff",
+    "jet": "#00007f,#0000ff,#00ffff,#7fff7f,#ffff00,#ff0000,#7f0000",
+    "rainbow": "#6e40aa,#1ac7c2,#aff05b,#fe9b2d,#d23c1e",
+}
+
+
 def _rampa(nombre=None, invertir=False):
     if nombre and "#" in nombre:  # rampa propia: colores separados por comas, de menor a mayor
         from qgis.core import QgsGradientColorRamp, QgsGradientStop
@@ -220,11 +239,15 @@ def _rampa(nombre=None, invertir=False):
         if invertir:
             r.invert()
         return r
+    propia = RAMPAS_COMUNES.get(_sin_tildes(nombre or "").replace(" ", "_"))
+    if propia:
+        return _rampa(propia, invertir)
     estilo = QgsStyle.defaultStyle()
     r = estilo.colorRamp(nombre or "Spectral")
     if r is None:
         disponibles = estilo.colorRampNames()
-        cand = [n for n in disponibles if _sin_tildes(nombre or "") in _sin_tildes(n)]
+        exacta = [n for n in disponibles if _sin_tildes(n) == _sin_tildes(nombre or "")]
+        cand = exacta or [n for n in disponibles if _sin_tildes(nombre or "") in _sin_tildes(n)]
         if not cand:
             raise ValueError(f"No existe la rampa '{nombre}'. Algunas: {disponibles[:40]}")
         r = estilo.colorRamp(cand[0])
@@ -341,16 +364,77 @@ def cargar_capa(ruta, nombre=None, capa=None, hoja=None, x=None, y=None, crs=Non
     return {"cargadas": res, "no_validas": malas}
 
 
-def cargar_servicio(tipo, url, capa=None, nombre=None, crs=None, grupo=None):
+def _centro_de_trabajo():
+    """(lon, lat) del centro de lo que se mira: la vista del mapa o, si no hay, las capas del proyecto."""
+    wgs = QgsCoordinateReferenceSystem("EPSG:4326")
+    p = _proy()
+    c = _lienzo()
+    ext, crs = None, p.crs()
+    if c and not c.extent().isEmpty() and c.extent().width() > 0:
+        ext, crs = c.extent(), c.mapSettings().destinationCrs()
+    if ext is None or (crs.isGeographic() and ext.width() > 20):
+        ext = None
+        for l in p.mapLayers().values():
+            if l.isValid() and not l.extent().isNull() and l.providerType() not in ("wms", "arcgismapserver"):
+                e = QgsCoordinateTransform(l.crs(), wgs, p).transformBoundingBox(l.extent())
+                ext = e if ext is None else (ext.combineExtentWith(e) or ext)
+        crs = wgs
+    if ext is None:
+        return None
+    pt = QgsCoordinateTransform(crs, wgs, p).transform(ext.center())
+    return pt.x(), pt.y()
+
+
+def _cargar_satelite(clave, nombre, grupo, zmax):
+    from . import satelite as S
+
+    clave = (clave or "auto").lower().replace(" ", "_")
+    centro = _centro_de_trabajo()
+    zooms = {}
+    if clave == "auto":
+        if centro:
+            zooms = S.comparar(*centro)
+            clave = S.elegir(zooms) or "esri"
+        else:
+            clave = "google"
+    if clave not in S.SATELITES:
+        raise ValueError(f"Servidor satelital desconocido: {clave}. Opciones: auto, {', '.join(S.SATELITES)}")
+    s = S.SATELITES[clave]
+    if zmax is None:
+        base = clave.split("_")[0] if clave == "google_hibrido" else clave
+        zmax = zooms.get(base) if zooms else (S.zoom_real(base, *centro) if centro else None)
+        zmax = zmax or s["zmax"]
+    res = cargar_servicio("xyz", s["url"], nombre=nombre or s["nombre"], grupo=grupo, zmax=int(zmax))
+    res.update(
+        {
+            "servidor": clave,
+            "zoom_maximo": int(zmax),
+            "metros_por_pixel": round(S.metros_por_pixel(centro[1] if centro else 0, int(zmax)), 2),
+            "credito": s["credito"],
+            "aviso": S.AVISO,
+        }
+    )
+    if zooms:
+        res["comparacion"] = {
+            k: (f"zoom {z} (≈{S.metros_por_pixel(centro[1], z):.2f} m/píxel)" if z else "sin imagen aquí") for k, z in zooms.items()
+        }
+    return res
+
+
+def cargar_servicio(tipo, url=None, capa=None, nombre=None, crs=None, grupo=None, zmax=None):
     from urllib.parse import quote
 
+    if tipo == "satelite":
+        return _cargar_satelite(capa, nombre, grupo, zmax)
+    if not url:
+        raise ValueError("Falta la url del servicio")
     n = nombre or capa or tipo
     if tipo == "wms":
         l = QgsRasterLayer(
             f"contextualWMSLegend=0&crs={crs or 'EPSG:4326'}&dpiMode=7&format=image/png&layers={capa}&styles=&url={url}", n, "wms"
         )
     elif tipo == "xyz":
-        l = QgsRasterLayer(f"type=xyz&url={quote(url, safe=':/{}')}&zmax=19&zmin=0", n, "wms")
+        l = QgsRasterLayer(f"type=xyz&url={quote(url, safe=':/{}')}&zmax={int(zmax or 19)}&zmin=0", n, "wms")
     elif tipo == "wfs":
         l = QgsVectorLayer(
             f"pagingEnabled='true' restrictToRequestBBOX='1' typename='{capa}' url='{url}' version='auto'"
@@ -367,7 +451,7 @@ def cargar_servicio(tipo, url, capa=None, nombre=None, crs=None, grupo=None):
             "arcgismapserver",
         )
     else:
-        raise ValueError("tipo: wms, wfs, xyz, arcgis_feature o arcgis_map")
+        raise ValueError("tipo: satelite, wms, wfs, xyz, arcgis_feature o arcgis_map")
     if not l.isValid():
         raise RuntimeError(f"No se pudo conectar al servicio ({l.error().summary() if hasattr(l, 'error') else ''})")
     _agregar(l, grupo)
@@ -581,6 +665,55 @@ def ayuda_algoritmo(algoritmo):
     }
 
 
+def _revisar_distancias(a, p):
+    """Frena una distancia en metros aplicada a una capa en grados (10 000 «metros» serían 10 000°)."""
+    for d in a.parameterDefinitions():
+        if d.type() != "distance" or d.name() not in p:
+            continue
+        try:
+            valor = float(p[d.name()])
+        except (TypeError, ValueError):
+            continue
+        padre = p.get(d.parentParameterName()) if hasattr(d, "parentParameterName") else None
+        crs = None
+        if isinstance(padre, QgsMapLayer):
+            crs = padre.crs()
+        elif isinstance(padre, QgsCoordinateReferenceSystem):
+            crs = padre
+        elif isinstance(padre, str):
+            capa = _capa_o_none(padre)
+            crs = capa.crs() if capa else QgsCoordinateReferenceSystem(padre.split(" ")[0])
+        if crs is not None and crs.isValid() and crs.isGeographic() and abs(valor) > 5:
+            raise ValueError(
+                f"{d.name()}={valor:g} se aplicaría en grados, porque la capa o el CRS ({crs.authid()}) es geográfico: "
+                f"serían {valor:g}°. Reproyecta antes a UTM (native:reprojectlayer, p. ej. a EPSG:32717 o 32718) y "
+                "usa metros, o da la distancia en grados (1 km ≈ 0.009°)."
+            )
+
+
+def _renombrar_solo_mayusculas(a, p):
+    """'nombre' -> 'NOMBRE' falla en QGIS (compara sin mayúsculas): se hace con Refactorizar campos."""
+    capa = p.get("INPUT")
+    capa = capa if isinstance(capa, QgsVectorLayer) else _capa_o_none(capa)
+    viejo, nuevo = str(p.get("FIELD") or ""), str(p.get("NEW_NAME") or "")
+    if not capa or not viejo or viejo == nuevo or viejo.lower() != nuevo.lower():
+        return a, p
+    mapa = [
+        {
+            "expression": f'"{f.name()}"',
+            "length": f.length(),
+            "name": nuevo if f.name() == viejo else f.name(),
+            "precision": f.precision(),
+            "type": f.type(),
+            "type_name": f.typeName(),
+            "sub_type": f.subType(),
+        }
+        for f in capa.fields()
+        if f.name().lower() != "fid"
+    ]
+    return _registro().algorithmById("native:refactorfields"), {"INPUT": capa, "FIELDS_MAPPING": mapa, "OUTPUT": p.get("OUTPUT")}
+
+
 def ejecutar_algoritmo(algoritmo, parametros=None, cargar=True, nombre=None):
     import processing
 
@@ -607,6 +740,9 @@ def ejecutar_algoritmo(algoritmo, parametros=None, cargar=True, nombre=None):
             if libre != os.path.abspath(v):
                 avisos.append(f"{v} ya existía; se guardó como {libre}")
             p[n] = libre
+    _revisar_distancias(a, p)
+    if algoritmo == "native:renametablefield":
+        a, p = _renombrar_solo_mayusculas(a, p)
     fb = QgsProcessingFeedback()
     ctx = QgsProcessingContext()
     ctx.setProject(_proy())
@@ -1729,6 +1865,26 @@ def abrir_layout(nombre):
     return {"abierto": True, "layout": nombre}
 
 
+def _aviso_utm(crs):
+    """Si es una zona UTM WGS 84 que no corresponde al lugar de las capas, dice cuál sí."""
+    cod = crs.authid().upper()
+    if not (cod.startswith("EPSG:326") or cod.startswith("EPSG:327")) or len(cod) != 10:
+        return None
+    centro = _centro_de_trabajo()
+    if not centro:
+        return None
+    lon, lat = centro
+    zona = int((lon + 180) // 6) + 1
+    correcto = f"EPSG:{32600 + zona if lat >= 0 else 32700 + zona}"
+    usada, sur = int(cod[-2:]), cod.startswith("EPSG:327")
+    if abs(usada - zona) <= 1 and sur == (lat < 0):
+        return None
+    return (
+        f"Ojo: {cod} es la zona UTM {usada}{'S' if sur else 'N'}, pero tus capas están en lon {lon:.2f}, lat {lat:.2f}, "
+        f"que corresponde a la zona {zona}{'S' if lat < 0 else 'N'} ({correcto}). Las distancias y áreas saldrán deformadas."
+    )
+
+
 def proyecto_archivo(accion, ruta=None, forzar=False, crs=None, color=None):
     p = _proy()
     if accion == "fondo":
@@ -1750,7 +1906,11 @@ def proyecto_archivo(accion, ruta=None, forzar=False, crs=None, color=None):
         if c:
             c.refresh()
         _VISTA["extension"] = None
-        return {"crs": nuevo.authid(), "descripcion": nuevo.description()}
+        res = {"crs": nuevo.authid(), "descripcion": nuevo.description()}
+        aviso = _aviso_utm(nuevo)
+        if aviso:
+            res["aviso"] = aviso
+        return res
     if accion == "guardar_como":
         destino = _libre(ruta or (os.path.splitext(p.fileName())[0] + "_copia.qgz"))
         if not p.write(destino):

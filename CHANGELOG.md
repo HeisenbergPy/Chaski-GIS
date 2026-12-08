@@ -1,5 +1,38 @@
 # Novedades de Chaski GIS by AndeanX
 
+## 0.3.2 (diciembre de 2026)
+
+**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.3.2.zip` de esta página y, en QGIS, entra a
+*Complementos > Administrar e instalar > Instalar a partir de ZIP*.
+
+### Imagen satelital de alta resolución
+- `qgis_cargar_servicio` con `tipo="satelite"` carga Google, Google con nombres, Bing o Esri (World Imagery y
+  Clarity). Con `capa="auto"` mide en la zona del mapa hasta qué zoom tiene imagen real cada servidor y carga el más
+  nítido. En Puylucana (Cajamarca): Google llega al zoom 20 (≈0,15 m/píxel), Bing al 19 (≈0,3 m) y Esri al 17
+  (≈1,2 m).
+- Cada capa satelital se carga con el zoom máximo real del lugar. Antes todas iban con un tope fijo de 19 y, donde
+  Esri no tiene imagen, al acercarse aparecían cuadros grises («Map data not yet available»).
+- Las capas `xyz` aceptan `zmax`. El catálogo de fuentes incluye estas imágenes y su licencia: se pueden ver y usar
+  en mapas con su crédito, pero no descargar en bloque.
+
+### Chat
+- Interfaz nueva, en tema claro u oscuro según QGIS: bienvenida con ejemplos que se pueden pulsar, burbujas, tarjetas
+  de herramientas con estado y tiempo, avisos y caja de escritura con el botón Enviar.
+- Si el modelo elegido ya no existe, agotó su cuota gratis o está saturado, el agente sigue con otro del mismo
+  proveedor y avisa. Gemini usa `gemini-3.5-flash-lite` por defecto, porque `gemini-2.5-flash` ya no está disponible
+  para claves nuevas.
+- Batería de 11 pedidos reales (`pruebas/bateria_agente.py`): Gemini 3.5 Flash Lite, gratis, resuelve los 11. Los dos
+  fallos que encontró (puntos y renombrar un campo) se corrigieron en esta versión.
+
+### Robustez
+- Una distancia en metros aplicada a una capa en grados (p. ej. un rectángulo de 10 000 sobre EPSG:4326) se detiene
+  con una explicación, en vez de crear geometrías inválidas.
+- Al poner una zona UTM que no corresponde al lugar de las capas (p. ej. 27S en Cajamarca) avisa cuál es la correcta.
+- Rampas con nombres comunes que QGIS no trae: `terrain`, `elevacion`, `pendiente`, `ndvi`, `agua`, `jet`, `gray`...
+- `datos_crear` acepta coordenadas escritas como texto ("780500, 9201000"); antes los puntos quedaban mal ubicados.
+- Renombrar un campo cambiando solo mayúsculas (`nombre` a `NOMBRE`) ya funciona; QGIS lo tomaba como un campo repetido.
+- La prueba de integración con QGIS se niega a correr contra un QGIS con un proyecto abierto.
+
 ## 0.3.1 (diciembre de 2026)
 
 **Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.3.1.zip` de esta página y, en QGIS, entra a

@@ -24,7 +24,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 ap = argparse.ArgumentParser()
 ap.add_argument("salida")
 ap.add_argument("--proveedor", default="gemini")
-ap.add_argument("--modelo", default="gemini-2.5-flash")
+ap.add_argument("--modelo", default="gemini-3.5-flash-lite")
 ap.add_argument("--fuente", default="servidor", choices=["servidor", "directo"])
 ap.add_argument("--modo", default="ligero", choices=["ligero", "completo"])
 ap.add_argument("--casos", default="")
@@ -201,6 +201,17 @@ def ok_excel():
     return c.featureCount() == 8 and c.crs().authid() == "EPSG:32717", f"{c.featureCount()} puntos, {c.crs().authid()}"
 
 
+def ok_satelite():
+    import re
+
+    for l in QgsProject.instance().mapLayers().values():
+        fuente = l.source()
+        if "type=xyz" in fuente:
+            z = int((re.search(r"zmax=(\d+)", fuente) or [0, 0])[1])
+            return z >= 18, f"{l.name()} (zoom máximo {z})"
+    return False, "no se cargó una imagen satelital en línea"
+
+
 CASOS = [
     ("c01", "Recortar una capa con un polígono", "Recorta la capa geologia con el polígono area_estudio y guarda el resultado en {res}/geologia_recorte.gpkg.", ok_recorte),
     ("c02", "Crear puntos desde coordenadas", "Crea una capa de puntos con estas coordenadas UTM zona 17 Sur y su nombre: P1 (780500, 9201000), P2 (785200, 9206300) y P3 (790100, 9209800). Guárdala en {res}/puntos_campo.gpkg y cárgala en el mapa.", ok_puntos),
@@ -212,6 +223,7 @@ CASOS = [
     ("c08", "Pendiente", "Calcula la pendiente del DEM en grados y guárdala en {res}/pendiente.tif.", ok_pendiente),
     ("c09", "Excel a puntos", "Convierte la tabla {datos}/muestras.xlsx en una capa de puntos (columnas este y norte, en UTM 17 Sur) y guárdala en {res}/muestras.gpkg.", ok_excel),
     ("c10", "Contar dentro de un polígono", "¿Cuántos poblados de la capa poblados están dentro del polígono area_estudio? Responde con el número.", None),
+    ("c11", "Imagen satelital de alta resolución", "Pon de fondo la imagen satelital con más detalle que haya para el área de estudio.", ok_satelite),
 ]  # fmt: skip
 
 

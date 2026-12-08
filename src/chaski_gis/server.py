@@ -648,10 +648,23 @@ def qgis_cargar(
 
 @herramienta("QGIS: cargar servicio web", "crea_web")
 def qgis_cargar_servicio(
-    tipo: str, url: str, capa: str | None = None, nombre: str | None = None, crs: str | None = None, grupo: str | None = None
+    tipo: str,
+    url: str | None = None,
+    capa: str | None = None,
+    nombre: str | None = None,
+    crs: str | None = None,
+    grupo: str | None = None,
+    zmax: int | None = None,
 ) -> dict:
-    """Agrega un servicio web: tipo = wms, wfs, xyz, arcgis_feature (capa vectorial) o arcgis_map (imagen)."""
-    return puentes.qgis("cargar_servicio", tipo=tipo, url=url, capa=capa, nombre=nombre, crs=crs, grupo=grupo)
+    """Agrega un servicio web: tipo = satelite, wms, wfs, xyz, arcgis_feature (capa vectorial) o arcgis_map (imagen).
+
+    Imagen satelital de alta resolución: tipo="satelite" (sin url) y capa = "auto" (recomendado), "google",
+    "google_hibrido" (con nombres), "bing", "esri" o "esri_clarity". Con "auto" mide en la zona que se ve en el mapa
+    hasta qué zoom tiene imagen real cada servidor (cambia por lugar: en zonas rurales del Perú Esri suele llegar al
+    17 ≈1,2 m/píxel y Google o Bing al 19-20 ≈0,15-0,3 m), carga el más nítido con ese zoom como máximo y devuelve la
+    comparación y el crédito, que debe ir en la fuente del mapa. Haz zoom a la zona antes de pedirla. En xyz, zmax
+    es el zoom máximo del servidor (19 si no se indica)."""
+    return puentes.qgis("cargar_servicio", tipo=tipo, url=url, capa=capa, nombre=nombre, crs=crs, grupo=grupo, zmax=zmax)
 
 
 @herramienta("QGIS: detalle de capa", "lee")

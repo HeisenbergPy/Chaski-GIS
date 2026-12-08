@@ -9,6 +9,12 @@ import time
 
 from chaski_gis.puentes import qgis
 
+# esta prueba carga capas, crea layouts y guarda el proyecto: nunca contra el QGIS abierto del usuario
+if not os.environ.get("CHASKI_CONEXION"):
+    sys.exit("Define CHASKI_CONEXION con la carpeta del arnés (pruebas/qgis_arnes.py); sin eso se conectaría a tu QGIS.")
+if qgis("ping").get("proyecto") not in (None, "", "(sin guardar)"):
+    sys.exit("Ese QGIS tiene un proyecto abierto: no parece el arnés de prueba. Me detengo para no tocarlo.")
+
 datos, salida = sys.argv[1], sys.argv[2]
 os.makedirs(salida, exist_ok=True)
 fallas = []

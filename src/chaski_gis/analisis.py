@@ -191,6 +191,26 @@ def geoproceso(
 
 
 # --------------------------------------------------------------------------------------------- crear capas
+def _par_de_numeros(c):
+    """Normaliza coordenadas que llegan como texto: "780500, 9201000", "780500 9201000" o "[[1, 2], [3, 4]]"."""
+    import json
+    import re
+
+    if isinstance(c, str):
+        t = c.strip()
+        if t.startswith("["):
+            return _par_de_numeros(json.loads(t))
+        nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", t)]
+        if len(nums) < 2 or len(nums) % 2:
+            raise ValueError(f"No entiendo la coordenada {c!r}: usa [x, y]")
+        return [nums[0], nums[1]] if len(nums) == 2 else [[nums[i], nums[i + 1]] for i in range(0, len(nums), 2)]
+    if isinstance(c, (list, tuple)):
+        if c and all(isinstance(v, (int, float)) for v in c):
+            return list(c)
+        return [_par_de_numeros(v) for v in c]
+    return c
+
+
 def crear(
     geometria: str,
     coordenadas: list,
@@ -204,6 +224,7 @@ def crear(
     from shapely.geometry import LineString, Point, Polygon
 
     tipo = geometria.lower().strip()
+    coordenadas = _par_de_numeros(coordenadas)
     if not coordenadas:
         raise ValueError("Faltan coordenadas")
     if tipo in {"punto", "puntos"}:
