@@ -52,6 +52,7 @@ ignore = ["E741"]  # "l" para capas es la costumbre de PyQGIS
 "src/chaski_gis/arcgis_trabajador.py" = ["UP", "B"]
 # plantillas SVG del esquema del README: una etiqueta por línea se lee mejor
 "scripts/diagramas.py" = ["E501"]
+"pruebas/bateria_agente.py" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["pruebas"]

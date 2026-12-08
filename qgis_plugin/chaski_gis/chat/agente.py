@@ -54,6 +54,7 @@ class Agente:
         self.historial: list[dict] = []
         self.activos: set[str] = set(H.LIGERO)
         self.permitidas_sesion: set[str] = set()
+        self.probados: set[str] = set()  # modelos que fallaron en esta sesión
         self._cancelar = threading.Event()
         self.ocupado = False
 
@@ -142,7 +143,29 @@ class Agente:
                 self.vision = False
                 self._ev("aviso", texto="Este modelo no acepta imágenes: sigo sin mostrarle las capturas del mapa.")
                 return pedir()
-            raise
+            otro = self._modelo_alternativo(e)
+            if not otro:
+                raise
+            antes, self.modelo = self.modelo, otro
+            motivo = {404: "ya no está disponible", 429: "agotó su cuota gratis"}.get(e.codigo, "está saturado")
+            self._ev("aviso", texto=f"El modelo {antes} {motivo}: sigo con {otro}.")
+            self._ev("modelo", modelo=otro)
+            return self._completar()
+
+    def _modelo_alternativo(self, e) -> str | None:
+        """Otro modelo del mismo proveedor cuando el elegido no existe (404), agotó su cuota (429) o está saturado
+        (5xx) aun después de los reintentos. Primero los recomendados, luego los que el proveedor ofrece hoy."""
+        if e.codigo not in (404, 429, 500, 502, 503, 504, 529) or len(self.probados) >= 4:
+            return None
+        self.probados.add(self.modelo)
+        candidatos = list(self.proveedor.modelos)
+        if e.codigo == 404 or not candidatos:
+            try:
+                vivos = P.listar_modelos(self.proveedor, self.clave, self.base, timeout=10)
+                candidatos += [m for m in vivos if m not in candidatos][:8]
+            except Exception:  # noqa: BLE001
+                pass
+        return next((m for m in candidatos if m not in self.probados), None)
 
     def _ev(self, tipo, **datos):
         try:

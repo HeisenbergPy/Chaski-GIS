@@ -283,6 +283,25 @@ def test_modelo_sin_vision_sigue_sin_imagenes():
     assert "aviso" in [t for t, _ in eventos] and "error" not in [t for t, _ in eventos]
 
 
+def test_modelo_retirado_cambia_solo_a_otro_disponible():
+    """Si el modelo elegido ya no existe (404), el agente sigue con otro del proveedor y avisa (pasó con Gemini 2.5)."""
+
+    class Fuente(H.Fuente):
+        def lista(self):
+            return []
+
+    sim = Simulado([(404, {"error": {"message": "This model is no longer available to new users"}}, {}), _openai("Listo.")])
+    prov = P.Proveedor("prueba", "Prueba", "openai", sim.base, "si", "", modelos=["modelo-a", "modelo-nuevo"])
+    try:
+        a, eventos = _agente(prov, sim.base, Fuente())
+        a.enviar("hola")
+    finally:
+        sim.cerrar()
+    assert sim.recibido[0]["cuerpo"]["model"] == "modelo-a" and sim.recibido[-1]["cuerpo"]["model"] == "modelo-nuevo"
+    assert ("modelo", {"modelo": "modelo-nuevo"}) in eventos and "error" not in [t for t, _ in eventos]
+    assert any(t == "texto" and d["texto"] == "Listo." for t, d in eventos)
+
+
 def test_listar_modelos_filtra_y_limpia():
     sim = Simulado([])
     try:
