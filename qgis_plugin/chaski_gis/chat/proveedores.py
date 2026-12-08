@@ -18,6 +18,7 @@ import urllib.request
 from dataclasses import dataclass, field
 
 from . import VERSION
+from . import uso as U
 
 AGENTE_HTTP = f"ChaskiGIS/{VERSION} (QGIS; by AndeanX)"
 
@@ -200,7 +201,11 @@ def _http(metodo, url, cabeceras, cuerpo=None, timeout=180):
         req.add_header(k, v)
     ctx = _contexto_ssl() if url.startswith("https") else None
     with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
-        return json.loads(r.read().decode("utf-8") or "{}")
+        datos = json.loads(r.read().decode("utf-8") or "{}")
+        limites = U.limites_de_cabeceras(r.headers)
+    if limites and isinstance(datos, dict):
+        datos["_limites"] = limites  # límites de uso que informa el proveedor (para el indicador del chat)
+    return datos
 
 
 def _mensaje_error(prov: Proveedor, codigo: int, cuerpo: str, modelo: str) -> str:
@@ -311,6 +316,11 @@ def listar_modelos(prov: Proveedor, clave: str = "", base: str | None = None, ti
         return [m["id"] for m in datos if "tool-calling" in (m.get("capabilities") or [])]
     datos = _http("GET", b + "models", _cabeceras(prov, clave), timeout=timeout)
     filas = datos.get("data", datos if isinstance(datos, list) else [])
+    for m in filas:  # ventana de contexto que informa el proveedor (OpenRouter, Groq, Mistral...)
+        if isinstance(m, dict):
+            v = m.get("context_length") or m.get("context_window") or m.get("max_context_length")
+            if v:
+                U.registrar(str(m.get("id", "")).removeprefix("models/"), v)
     if prov.id == "openrouter":
         con_tools = [m for m in filas if "tools" in (m.get("supported_parameters") or [])]
         gratis = [m["id"] for m in con_tools if m["id"].endswith(":free")]
@@ -469,6 +479,7 @@ def completar(
         "tool_calls": llamadas,
         "fin": eleccion.get("finish_reason", ""),
         "uso": r.get("usage", {}),
+        "limites": r.get("_limites", {}),
     }
 
 
@@ -503,4 +514,5 @@ def _completar_anthropic(prov, clave, modelo, sistema, mensajes, herramientas, b
         "crudo_anthropic": r.get("content") or [],
         "fin": fin,
         "uso": r.get("usage", {}),
+        "limites": r.get("_limites", {}),
     }

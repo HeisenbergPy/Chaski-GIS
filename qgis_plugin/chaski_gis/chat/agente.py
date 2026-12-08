@@ -7,6 +7,7 @@ Eventos (tipo, datos):
   texto         {'texto'}                         respuesta del agente
   herramienta   {'id', 'nombre', 'argumentos'}    empieza una herramienta
   resultado     {'id', 'nombre', 'texto', 'imagenes', 'error', 'segundos'}
+  uso           {'contexto', 'ventana', 'exacta', 'entrada', 'salida', 'modelo', 'limites', 'planes'} (ver uso.py)
   error         {'texto'}
   fin           {'uso'}
 """
@@ -19,6 +20,7 @@ import time
 
 from . import herramientas as H
 from . import proveedores as P
+from . import uso as U
 
 REGLAS = """Eres el asistente de Chaski GIS by AndeanX dentro de QGIS. Trabajas con herramientas reales sobre el
 proyecto abierto y los datos de la PC del usuario.
@@ -85,9 +87,11 @@ class Agente:
                     return
                 self._ev("estado", texto="Pensando…" if paso == 0 else f"Pensando… (paso {paso + 1})")
                 msg = self._completar()
-                for k, v in (msg.pop("uso", None) or {}).items():
+                uso = msg.pop("uso", None) or {}
+                for k, v in uso.items():
                     if isinstance(v, (int, float)):
                         uso_total[k] = uso_total.get(k, 0) + v
+                self._informar_uso(uso, msg.pop("limites", None))
                 msg.pop("fin", None)
                 self.historial.append(msg)
                 if msg.get("content"):
@@ -166,6 +170,15 @@ class Agente:
             except Exception:  # noqa: BLE001
                 pass
         return next((m for m in candidatos if m not in self.probados), None)
+
+    def _informar_uso(self, uso: dict, limites: dict | None):
+        """Evento «uso» para el indicador: lo que ocupa ahora la conversación y lo que gastó esta vuelta."""
+        ent, sal = U.entrada(uso), U.salida(uso)
+        if not (ent or sal or limites):
+            return
+        tokens, exacta = U.ventana(self.modelo)
+        self._ev("uso", modelo=self.modelo, contexto=ent + sal if ent else None, ventana=tokens, exacta=exacta,
+                 entrada=ent, salida=sal, limites=limites or {})  # fmt: skip
 
     def _ev(self, tipo, **datos):
         try:

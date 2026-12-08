@@ -49,9 +49,13 @@ class Manejador(BaseHTTPRequestHandler):
             msg["tool_calls"] = [
                 {"id": i, "type": "function", "function": {"name": n, "arguments": json.dumps(a)}} for i, n, a in r["tool_calls"]
             ]
-        datos = json.dumps({"choices": [{"message": msg}], "usage": {"total_tokens": 1234}}).encode()
+        uso = {"prompt_tokens": 30000 * len(recibido), "completion_tokens": 400, "total_tokens": 30000 * len(recibido) + 400}
+        datos = json.dumps({"choices": [{"message": msg}], "usage": uso}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
+        self.send_header("x-ratelimit-limit-requests", "30")  # límites como los informa Groq
+        self.send_header("x-ratelimit-remaining-requests", str(30 - len(recibido)))
+        self.send_header("x-ratelimit-reset-requests", "2s")
         self.send_header("Content-Length", str(len(datos)))
         self.end_headers()
         self.wfile.write(datos)
@@ -168,6 +172,15 @@ def terminar():
         fallas.append("el permiso negado no se respetó")
     if "Listo en" not in panel.lbl_estado.text():
         fallas.append("estado final: " + panel.lbl_estado.text())
+    m = panel.medidor
+    if m.contexto != 120400 or m.limites.get("solicitudes", {}).get("restan") != 26 or panel.anillo.libre is None:
+        fallas.append(f"indicador de uso: contexto={m.contexto} limites={m.limites} libre={panel.anillo.libre}")
+    from chaski_gis.panel import TarjetaUso
+
+    tarjeta = TarjetaUso(panel, panel.t, m)
+    tarjeta.adjustSize()
+    tarjeta.grab().save(os.path.join(salida, "panel_uso.png"))
+    tarjeta.close()
     try:
         from chaski_gis.panel import DialogoAjustes
 
@@ -196,6 +209,7 @@ def terminar():
 
 
 def empezar():
+    panel.grab().save(os.path.join(salida, "panel_bienvenida.png"))
     panel.entrada.setPlainText("¿Qué capas tengo?")
     panel.enviar()
     QTimer.singleShot(300, revisar)

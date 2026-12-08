@@ -394,3 +394,86 @@ def test_configurar_clientes_sin_romper_lo_existente(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         clientes.configurar("gemini")
     assert dañado.read_text(encoding="utf-8") == "{ esto no es json"  # no se tocó
+
+
+# ------------------------------------------------------------------------------------------ uso de tokens
+U = sys.modules["chat_qgis.uso"]
+
+
+def test_ventanas_y_formato():
+    assert U.ventana("gemini-3.5-flash-lite") == (1_048_576, False)
+    assert U.ventana("claude-haiku-5-5")[0] == 1_000_000
+    assert U.ventana("llama-3.3-70b-versatile")[0] == 131_072
+    assert U.ventana("modelo-raro")[0] == U.POR_DEFECTO
+    U.registrar("modelo-raro", 32768)
+    assert U.ventana("modelo-raro") == (32768, True)
+    assert U.abreviar(75596) == "76 k" and U.abreviar(1_000_000) == "1 M" and U.abreviar(2_500_000) == "2,5 M"
+    assert U.abreviar(1500) == "1,5 k" and U.abreviar(950) == "950"
+
+
+def test_limites_de_cabeceras():
+    groq = {"x-ratelimit-remaining-requests": "28", "x-ratelimit-limit-requests": "30", "x-ratelimit-reset-requests": "2s",
+            "x-ratelimit-remaining-tokens": "5800", "x-ratelimit-limit-tokens": "6000"}  # fmt: skip
+    lim = U.limites_de_cabeceras(groq)
+    assert lim["solicitudes"] == {"restan": 28, "total": 30, "reinicio": "2s"} and lim["tokens"]["total"] == 6000
+    assert U.limites_de_cabeceras({}) == {} and U.limites_de_cabeceras(None) == {}
+
+
+def test_medidor_y_filas():
+    m = U.Medidor()
+    assert m.libre() is None and U.filas(m) == []
+    m.sumar({"contexto": 100_000, "ventana": 1_000_000, "exacta": True, "entrada": 90_000, "salida": 10_000, "modelo": "x"})
+    m.sumar({"planes": {"five_hour": {"usado": 0.03, "reinicio": None}, "seven_day": {"usado": 0.61, "reinicio": None}}})
+    assert abs(m.fraccion_contexto() - 0.1) < 1e-9 and m.fraccion_plan() == 0.61
+    assert abs(m.libre() - 0.39) < 1e-9  # lo más limitante: la semana del plan
+    filas = U.filas(m)
+    assert [f["titulo"] for f in filas] == ["Memoria del chat", "Plan · ventana de 5 horas", "Plan · semana"]
+    assert "100 k de 1 M" in filas[0]["detalle"] and "aprox" not in filas[0]["detalle"]
+    assert "100 k tokens" in U.pie(m)
+    m.reiniciar()  # chat nuevo: la memoria se vacía pero el plan sigue
+    assert m.fraccion_contexto() is None and m.fraccion_plan() == 0.61
+    m.reiniciar(todo=True)
+    assert not m.hay_datos()
+
+
+def test_cuando():
+    import time as _t
+
+    ahora = _t.mktime((2026, 12, 8, 10, 0, 0, 0, 0, -1))
+    assert U.cuando(ahora + 3600, ahora) == "hoy 11:00"
+    assert U.cuando(ahora + 86400, ahora) == "mañana 10:00"
+    assert U.cuando("x", ahora) == ""
+
+
+def test_claude_code_informa_uso_y_plan(tmp_path):
+    eventos = []
+    ag = CLI.AgenteCLI("claude_code", "claude", {"comando": ["x"]}, lambda t, d: eventos.append((t, d)))
+    ag._errores, ag._turno = set(), {"input_tokens": 0, "output_tokens": 0}
+    ventanas = {"five_hour": {"utilization": 0.03, "resetsAt": 1796767800}, "seven_day": {"utilization": 0.61, "resetsAt": 1796990400}}
+    ag._leer_claude_code({"type": "rate_limit_event", "rate_limit_info": {"status": "allowed", "unifiedWindows": ventanas}})
+    ag._leer_claude_code({"type": "assistant", "message": {"model": "claude-haiku-5-5", "content": [],
+        "usage": {"input_tokens": 2, "cache_creation_input_tokens": 75596, "cache_read_input_tokens": 0, "output_tokens": 4}}})  # fmt: skip
+    ag._leer_claude_code({"type": "result", "session_id": "s", "usage": {"input_tokens": 2, "cache_creation_input_tokens": 75596,
+        "output_tokens": 4}, "modelUsage": {"claude-haiku-5-5": {"inputTokens": 2, "contextWindow": 1000000}}})  # fmt: skip
+    usos = [d for t, d in eventos if t == "uso"]
+    assert usos[0]["planes"]["seven_day"]["usado"] == 0.61
+    assert usos[1]["contexto"] == 75602 and usos[1]["ventana"] == 1_000_000
+    assert usos[2]["entrada"] == 75598 and usos[2]["exacta"] is True
+    m = U.Medidor()
+    for d in usos:
+        m.sumar(d)
+    assert m.entrada == 75598 and m.contexto == 75602 and round(m.libre(), 2) == 0.39
+
+
+def test_codex_y_gemini_cli_informan_uso():
+    for tipo, evento in (
+        ("codex", {"type": "turn.completed", "usage": {"input_tokens": 5000, "cached_input_tokens": 3000, "output_tokens": 200}}),
+        ("gemini_cli", {"type": "result", "stats": {"input_tokens": 5000, "output_tokens": 200, "total_tokens": 5200}}),
+    ):
+        eventos = []
+        ag = CLI.AgenteCLI(tipo, tipo, {"comando": ["x"]}, lambda t, d, ev=eventos: ev.append((t, d)))
+        ag._errores, ag._turno = set(), {"input_tokens": 0, "output_tokens": 0}
+        getattr(ag, f"_leer_{tipo}")(evento)
+        uso = next(d for t, d in eventos if t == "uso")
+        assert uso["entrada"] == 5000 and uso["salida"] == 200 and uso["contexto"] == 5200 and uso["ventana"] > 0
+        assert ag._turno == {"input_tokens": 5000, "output_tokens": 200}

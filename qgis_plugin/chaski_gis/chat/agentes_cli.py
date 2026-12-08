@@ -15,6 +15,7 @@ import subprocess
 import threading
 import time
 
+from . import uso as U
 from .agente import REGLAS as _REGLAS
 from .entorno import AGENTES_CLI, CARPETA, SIN_VENTANA, entorno_limpio
 
@@ -56,6 +57,7 @@ class AgenteCLI:
     def enviar(self, texto: str, imagenes=None):
         self._cancelado = False
         self._errores: set[str] = set()
+        self._turno = {"input_tokens": 0, "output_tokens": 0}
         self.ocupado = True
         try:
             nombre = AGENTES_CLI[self.tipo]["nombre"]
@@ -68,7 +70,7 @@ class AgenteCLI:
             self._ev("error", texto=f"{type(e).__name__}: {e}")
         finally:
             self.ocupado = False
-            self._ev("fin", uso={})
+            self._ev("fin", uso=self._turno)
 
     # --------------------------------------------------------------------------------------------- comandos
     def _servidor_json(self) -> dict:
@@ -183,6 +185,26 @@ class AgenteCLI:
         except Exception:  # noqa: BLE001
             pass
 
+    def _uso(self, entrada: int = 0, salida: int = 0, contexto=None, modelo: str = "", ventana=None, exacta=False, **extra):
+        """Evento «uso» para el indicador del chat (ver uso.py)."""
+        modelo = modelo or self.modelo
+        if not ventana:
+            ventana, exacta = self._ventana(modelo)
+        self._turno["input_tokens"] += entrada
+        self._turno["output_tokens"] += salida
+        self._ev("uso", entrada=entrada, salida=salida, contexto=contexto, modelo=modelo, ventana=ventana, exacta=exacta, **extra)
+
+    def _ventana(self, modelo: str) -> tuple[int, bool]:
+        if self.tipo == "codex":
+            info = _info_codex(modelo)
+            if info.get("context_window"):
+                pct = info.get("effective_context_window_percent") or 100
+                return int(info["context_window"] * pct / 100), True
+            return 272_000, False
+        if not modelo:  # el modelo por defecto del agente
+            modelo = {"claude_code": "claude-opus-5-5", "gemini_cli": "gemini"}.get(self.tipo, "")
+        return U.ventana(modelo)
+
     @staticmethod
     def _sin_prefijo(nombre: str) -> str:
         return nombre.removeprefix(f"mcp__{NOMBRE_MCP}__").removeprefix(f"{NOMBRE_MCP}__")
@@ -192,8 +214,18 @@ class AgenteCLI:
         t = d.get("type")
         if t == "system" and d.get("session_id"):
             self.sesion = d["session_id"]
+        elif t == "rate_limit_event":
+            planes = U.planes_claude_code(d.get("rate_limit_info"))
+            if planes:
+                self._ev("uso", planes=planes)
         elif t == "assistant":
-            for b in (d.get("message") or {}).get("content") or []:
+            m = d.get("message") or {}
+            if m.get("usage"):  # lo que ocupa la conversación en este momento (sin sumar: se repite por bloque)
+                modelo = m.get("model") or self.modelo
+                tokens, exacta = self._ventana(modelo)
+                contexto = U.entrada(m["usage"]) + U.salida(m["usage"])
+                self._ev("uso", contexto=contexto, modelo=modelo, ventana=tokens, exacta=exacta)
+            for b in m.get("content") or []:
                 if b.get("type") == "text" and b.get("text", "").strip():
                     if _es_limite(b["text"]):
                         self._error_unico(b["text"])
@@ -223,6 +255,16 @@ class AgenteCLI:
                     )
         elif t == "result":
             self.sesion = d.get("session_id") or self.sesion
+            modelos = d.get("modelUsage") or {}
+            principal = max(
+                modelos.items(),
+                key=lambda kv: (kv[1].get("inputTokens") or 0) + (kv[1].get("cacheReadInputTokens") or 0),
+                default=(None, {}),
+            )
+            if principal[0]:
+                U.registrar(principal[0], principal[1].get("contextWindow"))
+            if d.get("usage"):
+                self._uso(U.entrada(d["usage"]), U.salida(d["usage"]), modelo=principal[0] or "")
             if d.get("is_error"):
                 self._error_unico(str(d.get("result") or d.get("subtype")))
             return True
@@ -252,6 +294,10 @@ class AgenteCLI:
                         error=it.get("status") == "failed" or bool(it.get("error")),
                         segundos=0,
                     )
+        elif t == "turn.completed" and d.get("usage"):
+            u = d["usage"]
+            ent, sal = int(u.get("input_tokens") or 0), int(u.get("output_tokens") or 0)
+            self._uso(ent, sal, contexto=ent + sal)  # estimado: Codex informa el total del turno
         elif t in ("turn.failed", "error"):
             self._error_unico(d.get("error") or d.get("message") or d)
         return False
@@ -301,6 +347,11 @@ class AgenteCLI:
                 error=d.get("status") == "error",
                 segundos=0,
             )
+        elif t == "result" and isinstance(d.get("stats"), dict):
+            st = d["stats"]
+            ent, sal = int(st.get("input_tokens") or 0), int(st.get("output_tokens") or 0)
+            if ent or sal:
+                self._uso(ent, sal, contexto=ent + sal)  # estimado: Gemini CLI informa el total del turno
         elif t == "error":
             self._error_unico(d.get("message") or d)
         return False
@@ -321,8 +372,7 @@ def _contenido_mcp(r) -> tuple[str, list]:
     return "\n".join(textos)[:6000], imagenes
 
 
-def modelos_codex() -> list[str]:
-    """Los modelos que la propia instalación de Codex conoce (cambian seguido: no se fijan aquí)."""
+def _modelos_cache_codex() -> list[dict]:
     from pathlib import Path
 
     try:
@@ -330,8 +380,19 @@ def modelos_codex() -> list[str]:
     except (OSError, ValueError):
         return []
     filas = d.get("models", []) if isinstance(d, dict) else d
-    ids = [m.get("slug") or m.get("id") for m in filas if isinstance(m, dict)]
+    return [m for m in filas if isinstance(m, dict)]
+
+
+def modelos_codex() -> list[str]:
+    """Los modelos que la propia instalación de Codex conoce (cambian seguido: no se fijan aquí)."""
+    ids = [m.get("slug") or m.get("id") for m in _modelos_cache_codex()]
     return [i for i in ids if i and "review" not in i and "reserve" not in i]
+
+
+def _info_codex(modelo: str) -> dict:
+    """Datos de un modelo de Codex (ventana de contexto); sin modelo, el primero de la lista (el recomendado)."""
+    filas = _modelos_cache_codex()
+    return next((m for m in filas if modelo and (m.get("slug") or m.get("id")) == modelo), filas[0] if filas and not modelo else {})
 
 
 def _es_limite(texto: str) -> bool:

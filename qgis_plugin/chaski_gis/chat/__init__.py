@@ -7,6 +7,7 @@ Este paquete no depende de QGIS (solo de la biblioteca estándar de Python), as�
   herramientas  de dónde salen las herramientas: el servidor completo o el modo QGIS directo
   agente        el ciclo de conversación: pide al modelo, ejecuta herramientas y repite
   agentes_cli   Claude Code, Codex y Gemini CLI como agentes externos
+  uso           tokens: memoria del modelo ocupada y límites del plan (para el indicador del chat)
   entorno       rutas, versión y cómo encontrar el servidor y los agentes instalados
 La interfaz (Qt) está en ../panel.py.
 """

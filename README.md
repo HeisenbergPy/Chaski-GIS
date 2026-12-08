@@ -165,6 +165,11 @@ mismo panel (se puede ajustar). El botón *Detener* corta el trabajo en cualquie
 desplegar para ver sus argumentos y su resultado. Las claves se guardan en el perfil de QGIS de tu equipo (o en
 variables de entorno como `GEMINI_API_KEY`) y solo se envían al proveedor correspondiente.
 
+**Uso de tokens.** Un anillo en la esquina del chat muestra lo que queda: por fuera, cuánto ocupa la conversación en
+la ventana de contexto del modelo; por dentro, el plan o el límite del proveedor. Al pulsarlo aparece el detalle,
+con las ventanas de 5 horas y de la semana de Claude Code, los límites por minuto de Groq, OpenAI, OpenRouter y
+Claude, y los tokens del chat. Es solo informativo.
+
 **Con o sin el servidor.** Si el servidor de Chaski GIS está instalado (o si hay `uv` para descargarlo), el chat usa
 las 78 herramientas. Si no, trabaja en modo *QGIS directo* con las 24 herramientas de QGIS, sin instalar nada más.
 

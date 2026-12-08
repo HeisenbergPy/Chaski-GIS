@@ -1,5 +1,26 @@
 # Novedades de Chaski GIS by AndeanX
 
+## 0.3.3 (diciembre de 2026)
+
+**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.3.3.zip` de esta página y, en QGIS, entra a
+*Complementos > Administrar e instalar > Instalar a partir de ZIP*.
+
+### Indicador de uso de tokens
+- En la esquina superior derecha del chat hay un anillo con lo que queda. El anillo exterior es la memoria del chat:
+  cuánto ocupa la conversación en la ventana de contexto del modelo. El interior es el plan o el límite del
+  proveedor. En el centro va el porcentaje libre de lo más limitante.
+- Al pulsarlo se abre el detalle con barras: memoria usada de la ventana (p. ej. 76 k de 1 M), las ventanas de
+  5 horas y de la semana de Claude Code con la hora en que se renuevan, y los límites por minuto que informan Groq,
+  OpenAI, OpenRouter y Claude por API. Al pie, los tokens de entrada y salida del chat.
+- Claude Code y Codex informan su ventana exacta; para el resto se usa la publicada por el proveedor o la que trae
+  su lista de modelos, y se marca como aproximada. El indicador es solo informativo: no corta el trabajo.
+
+### Chat
+- Tema negro por defecto, con degradados y el morado de AndeanX: cabecera con brillo, tarjetas con fondo difuminado,
+  mensajes con degradado, halo al escribir y botón redondo de envío. En *Ajustes > Comportamiento > Apariencia* se
+  puede volver a seguir el tema de QGIS.
+- Los enlaces de las respuestas usan el color del tema (el azul por defecto no se leía sobre negro).
+
 ## 0.3.2 (diciembre de 2026)
 
 **Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.3.2.zip` de esta página y, en QGIS, entra a

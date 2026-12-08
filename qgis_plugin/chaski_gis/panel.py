@@ -13,8 +13,8 @@ import subprocess
 import threading
 import time
 
-from qgis.PyQt.QtCore import QObject, QSettings, Qt, QTimer, pyqtSignal
-from qgis.PyQt.QtGui import QFont, QPixmap, QTextDocument
+from qgis.PyQt.QtCore import QObject, QPoint, QRectF, QSettings, Qt, QTimer, pyqtSignal
+from qgis.PyQt.QtGui import QBrush, QColor, QConicalGradient, QFont, QPainter, QPen, QPixmap, QTextDocument
 from qgis.PyQt.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -25,12 +25,14 @@ from qgis.PyQt.QtWidgets import (
     QDockWidget,
     QFormLayout,
     QFrame,
+    QGraphicsDropShadowEffect,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
     QPlainTextEdit,
+    QProgressBar,
     QPushButton,
     QRadioButton,
     QScrollArea,
@@ -46,12 +48,14 @@ from qgis.PyQt.QtWidgets import (
 from .chat import entorno as E
 from .chat import herramientas as H
 from .chat import proveedores as P
+from .chat import uso as U
 from .chat.agente import Agente
 from .chat.agentes_cli import AgenteCLI, modelos_codex
 
 CLAVE = "chaski_gis/chat/"
 CARPETA = os.path.dirname(__file__)
 MORADO = "#701fed"
+FLECHA = os.path.join(CARPETA, "recursos", "flecha.svg").replace("\\", "/")
 
 
 def _e(clase, ruta):
@@ -85,13 +89,15 @@ def clave_proveedor(pid):
     return P.clave_de(P.PROVEEDORES[pid], ajuste(f"clave/{pid}", ""))
 
 
-def md_a_html(texto: str) -> str:
+def md_a_html(texto: str, enlace: str = "") -> str:
     doc = QTextDocument()
     try:
         doc.setMarkdown(texto)
         cuerpo = doc.toHtml()
     except AttributeError:  # Qt muy antiguo: texto plano
         cuerpo = texto.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>")
+    if enlace:  # los enlaces con el color del tema (el azul por defecto no se lee sobre negro)
+        cuerpo = cuerpo.replace("<a href=", f'<a style="color:{enlace};text-decoration:none" href=')
     return cuerpo
 
 
@@ -100,71 +106,105 @@ def es_oscuro(widget) -> bool:
 
 
 def tema(oscuro: bool) -> dict:
-    """Colores del chat: morado de AndeanX sobre un fondo claro u oscuro, según el tema de QGIS."""
+    """Colores del chat. El oscuro (por defecto) es negro con degradados y el morado de AndeanX; el claro se usa solo
+    si el usuario elige seguir el tema de QGIS y QGIS está en claro."""
     if oscuro:
-        return {"fondo": "#16141e", "superficie": "#201d2b", "superficie2": "#272336", "borde": "#332e45", "tinta": "#ece9f5",
-                "suave": "#9a95ab", "acento": "#a774ff", "morado": "#7b3df0", "usuario": "#6a2fe0", "ok": "#3ccf8e",
-                "rojo": "#ef6461", "ambar": "#f2b04a", "aviso_fondo": "#2a2538", "error_fondo": "#3a2228"}  # fmt: skip
-    return {"fondo": "#f6f4fb", "superficie": "#ffffff", "superficie2": "#f1edfb", "borde": "#e2dcf0", "tinta": "#1d1a26",
-            "suave": "#6f6a80", "acento": "#701fed", "morado": "#701fed", "usuario": "#701fed", "ok": "#1f9d61",
-            "rojo": "#d64541", "ambar": "#d98a00", "aviso_fondo": "#f1edfb", "error_fondo": "#fdecec"}  # fmt: skip
+        return {"fondo": "#08080b", "fondo_alto": "#14111d", "superficie": "#100f15", "superficie_alta": "#17151f",
+                "borde": "#25222f", "borde_suave": "#1b1924", "tinta": "#edebf4", "suave": "#8d899b", "tenue": "#5f5b6d",
+                "acento": "#ab8dff", "morado": "#7c3aed", "morado2": "#4c22c0", "ok": "#3ddc97", "rojo": "#f87171",
+                "rojo2": "#b42323", "ambar": "#fbbf24", "plan": "#2dd4bf", "plan2": "#0f8f9c", "codigo": "#0b0a0f",
+                "aviso_fondo": "#111018", "error_fondo": "#1d1014", "velo": "rgba(255,255,255,7)",
+                "velo2": "rgba(255,255,255,13)", "halo": "rgba(124,58,237,72)", "pista": "rgba(255,255,255,24)",
+                "brillo": (124, 58, 237, 130), "sombra": (0, 0, 0, 190)}  # fmt: skip
+    return {"fondo": "#f5f3fa", "fondo_alto": "#ece6fb", "superficie": "#ffffff", "superficie_alta": "#ffffff",
+            "borde": "#e0daef", "borde_suave": "#ebe6f5", "tinta": "#1b1824", "suave": "#6b6680", "tenue": "#9a95ab",
+            "acento": "#701fed", "morado": "#701fed", "morado2": "#4c22c0", "ok": "#1f9d61", "rojo": "#d64541",
+            "rojo2": "#a8302d", "ambar": "#d98a00", "plan": "#0e9f8e", "plan2": "#0b6f80", "codigo": "#f7f5fc",
+            "aviso_fondo": "#f1edfb", "error_fondo": "#fdecec", "velo": "rgba(112,31,237,6)",
+            "velo2": "rgba(112,31,237,12)", "halo": "rgba(112,31,237,34)", "pista": "rgba(0,0,0,22)",
+            "brillo": (112, 31, 237, 80), "sombra": (40, 20, 80, 70)}  # fmt: skip
 
 
 def hoja_de_estilo(t: dict) -> str:
     return f"""
-    QWidget#chaskiRaiz {{ background:{t["fondo"]}; }}
+    QWidget#chaskiRaiz {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {t["fondo_alto"]}, stop:0.32 {t["fondo"]},
+                          stop:1 {t["fondo"]}); }}
     QWidget#chaskiRaiz QLabel {{ color:{t["tinta"]}; }}
-    QFrame#chaskiCab {{ background:{t["superficie"]}; border:none; border-bottom:1px solid {t["borde"]}; }}
-    QFrame#chaskiBarra {{ background:{t["fondo"]}; border:none; }}
-    QWidget#chaskiContenido, QScrollArea#chaskiScroll {{ background:{t["fondo"]}; border:none; }}
-    QWidget#chaskiRaiz QLabel#chip {{ background:{t["superficie2"]}; border:1px solid {t["borde"]}; border-radius:10px; padding:2px 9px;
+    QToolTip {{ background:{t["superficie_alta"]}; color:{t["tinta"]}; border:1px solid {t["borde"]}; padding:6px 8px; }}
+    QFrame#chaskiCab {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {t["halo"]}, stop:0.55 transparent,
+                        stop:1 transparent); border:none; border-bottom:1px solid {t["borde_suave"]}; }}
+    QFrame#chaskiBarra, QWidget#chaskiAbajo {{ background:transparent; border:none; }}
+    QWidget#chaskiContenido, QScrollArea#chaskiScroll {{ background:transparent; border:none; }}
+    QWidget#chaskiRaiz QLabel#chip {{ background:{t["velo"]}; border:1px solid {t["borde"]}; border-radius:10px; padding:3px 10px;
                    font-size:11px; color:{t["suave"]}; }}
-    QComboBox {{ background:{t["superficie"]}; color:{t["tinta"]}; border:1px solid {t["borde"]}; border-radius:8px;
-                 padding:4px 8px; min-height:20px; }}
-    QComboBox:hover, QComboBox:focus {{ border:1px solid {t["acento"]}; }}
-    QComboBox::drop-down {{ border:none; width:18px; }}
-    QComboBox QAbstractItemView {{ background:{t["superficie"]}; color:{t["tinta"]}; border:1px solid {t["borde"]};
-                                   selection-background-color:{t["morado"]}; selection-color:white; outline:none; }}
-    QToolButton {{ border:none; border-radius:7px; padding:4px; color:{t["suave"]}; }}
-    QToolButton:hover {{ background:{t["superficie2"]}; }}
-    QFrame#bienvenida {{ background:{t["superficie"]}; border:1px solid {t["borde"]}; border-radius:14px; }}
-    QWidget#chaskiRaiz QLabel#suave, QWidget#chaskiRaiz QLabel#pie {{ color:{t["suave"]}; font-size:11px; }}
-    QWidget#chaskiRaiz QLabel#estado {{ color:{t["tinta"]}; font-size:11px; padding-left:4px; }}
-    QFrame#ejemplo {{ background:{t["fondo"]}; border:1px solid {t["borde"]}; border-radius:10px; text-align:left; }}
-    QFrame#ejemplo:hover {{ border:1px solid {t["acento"]}; background:{t["superficie2"]}; }}
+    QComboBox {{ background:{t["superficie"]}; color:{t["tinta"]}; border:1px solid {t["borde"]}; border-radius:9px;
+                 padding:5px 9px; min-height:20px; }}
+    QComboBox:hover, QComboBox:focus {{ border:1px solid {t["morado"]}; }}
+    QComboBox::drop-down {{ border:none; width:20px; }}
+    QComboBox::down-arrow {{ image:url({FLECHA}); width:10px; height:6px; margin-right:8px; }}
+    QComboBox QLineEdit {{ background:transparent; color:{t["tinta"]}; border:none; selection-background-color:{t["morado"]}; }}
+    QComboBox QAbstractItemView {{ background:{t["superficie_alta"]}; color:{t["tinta"]}; border:1px solid {t["borde"]};
+                                   selection-background-color:{t["morado"]}; selection-color:white; outline:none; padding:4px; }}
+    QToolButton {{ border:none; border-radius:8px; padding:5px; color:{t["suave"]}; }}
+    QToolButton:hover {{ background:{t["velo2"]}; }}
+    QFrame#bienvenida {{ background: qradialgradient(cx:0.5, cy:0, radius:1.15, fx:0.5, fy:0, stop:0 {t["halo"]},
+                         stop:0.62 {t["superficie"]}, stop:1 {t["superficie"]}); border:1px solid {t["borde"]}; border-radius:16px; }}
+    QWidget#chaskiRaiz QLabel#suave {{ color:{t["suave"]}; font-size:11px; }}
+    QWidget#chaskiRaiz QLabel#pie {{ color:{t["tenue"]}; font-size:10px; }}
+    QWidget#chaskiRaiz QLabel#estado {{ color:{t["suave"]}; font-size:11px; padding-left:6px; }}
+    QFrame#ejemplo {{ background:{t["velo"]}; border:1px solid {t["borde_suave"]}; border-radius:11px; }}
+    QFrame#ejemplo:hover {{ border:1px solid {t["morado"]}; background:{t["velo2"]}; }}
     QWidget#chaskiRaiz QLabel#etiqueta {{ color:{t["acento"]}; font-size:9px; font-weight:700; letter-spacing:1px; }}
-    QWidget#chaskiRaiz QLabel#msgUsuario {{ background:{t["usuario"]}; color:white; border-radius:14px; border-bottom-right-radius:4px;
-                         padding:8px 12px; font-size:12px; }}
-    QFrame#msgAgente {{ background:{t["superficie"]}; border:1px solid {t["borde"]}; border-radius:14px;
-                        border-top-left-radius:4px; }}
-    QFrame#herramienta {{ background:{t["superficie2"]}; border:1px solid {t["borde"]}; border-radius:10px; }}
+    QWidget#chaskiRaiz QLabel#msgUsuario {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {t["morado"]},
+                         stop:1 {t["morado2"]}); color:white; border-radius:15px; border-bottom-right-radius:5px;
+                         padding:9px 13px; font-size:12px; }}
+    QFrame#msgAgente {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {t["superficie_alta"]}, stop:1 {t["superficie"]});
+                        border:1px solid {t["borde_suave"]}; border-radius:15px; border-top-left-radius:5px; }}
+    QFrame#herramienta {{ background:{t["velo"]}; border:1px solid {t["borde_suave"]}; border-radius:10px; }}
     QFrame#herramienta[fallo="true"] {{ border:1px solid {t["rojo"]}; }}
-    QPlainTextEdit#detalle {{ background:{t["fondo"]}; color:{t["tinta"]}; border:1px solid {t["borde"]}; border-radius:6px;
+    QPlainTextEdit#detalle {{ background:{t["codigo"]}; color:{t["tinta"]}; border:1px solid {t["borde_suave"]}; border-radius:8px;
                               font-family:Consolas,monospace; font-size:11px; }}
-    QWidget#chaskiRaiz QLabel#aviso {{ background:{t["aviso_fondo"]}; color:{t["suave"]}; border-left:3px solid {t["acento"]};
-                    border-radius:6px; padding:6px 10px; font-size:11px; }}
-    QWidget#chaskiRaiz QLabel#error {{ background:{t["error_fondo"]}; color:{t["rojo"]}; border-left:3px solid {t["rojo"]};
-                    border-radius:6px; padding:6px 10px; font-size:11px; }}
-    QWidget#chaskiRaiz QLabel#imagen {{ border:1px solid {t["borde"]}; border-radius:10px; padding:3px; background:{t["superficie"]}; }}
-    QFrame#permiso {{ background:{t["superficie"]}; border:1px solid {t["acento"]}; border-radius:12px; }}
-    QPushButton#primario {{ background:{t["morado"]}; color:white; border:none; border-radius:8px; padding:5px 12px;
-                            font-weight:600; }}
-    QPushButton#secundario {{ background:transparent; color:{t["tinta"]}; border:1px solid {t["borde"]}; border-radius:8px;
-                              padding:5px 12px; }}
-    QPushButton#primario:disabled, QPushButton#secundario:disabled {{ color:{t["suave"]}; background:{t["superficie2"]}; }}
-    QFrame#cajaEntrada {{ background:{t["superficie"]}; border:1px solid {t["borde"]}; border-radius:14px; }}
-    QFrame#cajaEntrada[foco="true"] {{ border:1px solid {t["acento"]}; }}
-    QPlainTextEdit#entrada {{ background:transparent; border:none; color:{t["tinta"]}; font-size:12px; }}
-    QPushButton#enviar {{ background:{t["morado"]}; color:white; border:none; border-radius:10px; padding:6px 18px;
-                          font-weight:700; }}
-    QPushButton#enviar:hover {{ background:{t["acento"]}; }}
-    QPushButton#enviar[detener="true"] {{ background:{t["rojo"]}; }}
-    QPushButton#enviar:disabled {{ background:{t["borde"]}; color:{t["suave"]}; }}
+    QWidget#chaskiRaiz QLabel#aviso {{ background:{t["aviso_fondo"]}; color:{t["suave"]}; border-left:2px solid {t["acento"]};
+                    border-radius:8px; padding:7px 11px; font-size:11px; }}
+    QWidget#chaskiRaiz QLabel#error {{ background:{t["error_fondo"]}; color:{t["rojo"]}; border-left:2px solid {t["rojo"]};
+                    border-radius:8px; padding:7px 11px; font-size:11px; }}
+    QWidget#chaskiRaiz QLabel#imagen {{ border:1px solid {t["borde"]}; border-radius:12px; padding:3px; background:{t["superficie"]}; }}
+    QFrame#permiso {{ background:{t["superficie_alta"]}; border:1px solid {t["morado"]}; border-radius:14px; }}
+    QPushButton#primario {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {t["morado"]}, stop:1 {t["morado2"]});
+                            color:white; border:none; border-radius:9px; padding:6px 14px; font-weight:600; }}
+    QPushButton#secundario {{ background:transparent; color:{t["tinta"]}; border:1px solid {t["borde"]}; border-radius:9px;
+                              padding:6px 14px; }}
+    QPushButton#secundario:hover {{ background:{t["velo2"]}; }}
+    QPushButton#primario:disabled, QPushButton#secundario:disabled {{ color:{t["tenue"]}; background:{t["velo"]}; }}
+    QFrame#cajaEntrada {{ background:{t["superficie"]}; border:1px solid {t["borde"]}; border-radius:18px; }}
+    QFrame#cajaEntrada[foco="true"] {{ border:1px solid {t["morado"]}; }}
+    QPlainTextEdit#entrada {{ background:transparent; border:none; color:{t["tinta"]}; font-size:12px;
+                              selection-background-color:{t["morado"]}; selection-color:white; }}
+    QPushButton#enviar {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {t["morado"]}, stop:1 {t["morado2"]});
+                          color:white; border:none; border-radius:17px; min-width:34px; max-width:34px; min-height:34px;
+                          max-height:34px; padding:0; font-size:16px; font-weight:800; }}
+    QPushButton#enviar:hover {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {t["acento"]}, stop:1 {t["morado"]}); }}
+    QPushButton#enviar[detener="true"] {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 {t["rojo"]},
+                                          stop:1 {t["rojo2"]}); font-size:12px; }}
+    QPushButton#enviar:disabled {{ background:{t["borde"]}; color:{t["tenue"]}; }}
     QScrollBar:vertical {{ background:transparent; width:8px; margin:2px; }}
-    QScrollBar::handle:vertical {{ background:{t["borde"]}; border-radius:3px; min-height:30px; }}
-    QScrollBar::handle:vertical:hover {{ background:{t["suave"]}; }}
+    QScrollBar::handle:vertical {{ background:{t["pista"]}; border-radius:3px; min-height:30px; }}
+    QScrollBar::handle:vertical:hover {{ background:{t["tenue"]}; }}
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height:0; }}
     QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background:none; }}
+    """
+
+
+def hoja_tarjeta(t: dict) -> str:
+    return f"""
+    QFrame#tarjetaUso {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {t["superficie_alta"]}, stop:1 {t["superficie"]});
+                        border:1px solid {t["borde"]}; border-radius:14px; }}
+    QFrame#tarjetaUso QLabel {{ background:transparent; color:{t["tinta"]}; }}
+    QFrame#tarjetaUso QLabel#tTitulo {{ font-size:11px; font-weight:600; }}
+    QFrame#tarjetaUso QLabel#tValor {{ font-size:10px; color:{t["suave"]}; }}
+    QFrame#tarjetaUso QLabel#tCabeza {{ font-size:10px; font-weight:700; letter-spacing:1.5px; color:{t["acento"]}; }}
+    QFrame#tarjetaUso QLabel#tPie {{ font-size:10px; color:{t["tenue"]}; }}
+    QFrame#tarjetaUso QFrame#linea {{ background:{t["borde_suave"]}; border:none; max-height:1px; min-height:1px; }}
     """
 
 
@@ -256,6 +296,163 @@ class Imagen(QLabel):
         d.exec() if hasattr(d, "exec") else d.exec_()
 
 
+def _qcolor(c) -> QColor:
+    """'#rrggbb', 'rgba(r,g,b,a)' o una tupla -> QColor."""
+    if isinstance(c, tuple):
+        return QColor(*c)
+    if c.startswith("rgba("):
+        return QColor(*[int(float(x)) for x in c[5:-1].split(",")])
+    return QColor(c)
+
+
+class Anillo(QWidget):
+    """Indicador de uso en la esquina: anillo exterior = memoria del chat; interior = plan o límite del proveedor.
+    En el centro, lo que queda de lo más limitante. Solo informativo."""
+
+    pulsado = pyqtSignal()
+
+    def __init__(self, t: dict):
+        super().__init__()
+        self.t = t
+        self.contexto = self.plan = self.libre = None
+        self.setFixedSize(42, 42)
+        self.setCursor(_e(Qt, "CursorShape.PointingHandCursor"))
+        self.setToolTip("Uso de tokens: aparece después del primer pedido. Clic para ver el detalle.")
+
+    def fijar(self, contexto, plan, libre, ayuda: str):
+        self.contexto, self.plan, self.libre = contexto, plan, libre
+        self.setToolTip(ayuda)
+        self.update()
+
+    def mouseReleaseEvent(self, ev):  # noqa: N802
+        self.pulsado.emit()
+        super().mouseReleaseEvent(ev)
+
+    def _arco(self, p, rect, fraccion, ancho, c1, c2):
+        pista = QPen(_qcolor(self.t["pista"]), ancho)
+        p.setPen(pista)
+        p.drawEllipse(rect)
+        if not fraccion:
+            return
+        grad = QConicalGradient(rect.center(), 90)
+        grad.setColorAt(0.0, _qcolor(c2))  # el arco avanza en sentido horario desde arriba: empieza en c1
+        grad.setColorAt(1.0, _qcolor(c1))
+        lapiz = QPen(QBrush(grad), ancho)
+        lapiz.setCapStyle(_e(Qt, "PenCapStyle.RoundCap"))
+        p.setPen(lapiz)
+        p.drawArc(rect, 90 * 16, -max(8, int(min(1.0, fraccion) * 360 * 16)))
+
+    def paintEvent(self, _ev):  # noqa: N802
+        t = self.t
+        p = QPainter(self)
+        p.setRenderHint(_e(QPainter, "RenderHint.Antialiasing"))
+        p.setBrush(_qcolor(t["velo"]))
+        p.setPen(_e(Qt, "PenStyle.NoPen"))
+        exterior = QRectF(3.5, 3.5, self.width() - 7, self.height() - 7)
+        p.drawEllipse(exterior)
+        p.setBrush(_e(Qt, "BrushStyle.NoBrush"))
+        self._arco(p, exterior, self.contexto, 3.2, t["acento"], t["morado"])
+        if self.plan is not None:
+            self._arco(p, exterior.adjusted(5.5, 5.5, -5.5, -5.5), self.plan, 2.2, t["plan"], t["plan2"])
+        if self.libre is None:
+            texto, color = "—", t["tenue"]
+        else:
+            texto = f"{round(100 * self.libre)}"
+            color = t["rojo"] if self.libre < 0.15 else t["ambar"] if self.libre < 0.4 else t["tinta"]
+        f = QFont(self.font())
+        f.setPixelSize(10 if len(texto) < 3 else 9)
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(_qcolor(color))
+        p.drawText(QRectF(0, -1, self.width(), self.height()), int(_e(Qt, "AlignmentFlag.AlignCenter")), texto)
+        p.end()
+
+
+class TarjetaUso(QFrame):
+    """Detalle del uso que aparece al pulsar el anillo (se cierra al hacer clic fuera)."""
+
+    def __init__(self, padre, t: dict, medidor: U.Medidor):
+        super().__init__(padre, _e(Qt, "WindowType.Popup") | _e(Qt, "WindowType.FramelessWindowHint"))
+        self.setAttribute(_e(Qt, "WidgetAttribute.WA_TranslucentBackground"), True)
+        self.setAttribute(_e(Qt, "WidgetAttribute.WA_DeleteOnClose"), True)
+        fuera = QVBoxLayout(self)
+        fuera.setContentsMargins(14, 10, 14, 18)  # espacio para la sombra difusa
+        caja = QFrame()
+        caja.setObjectName("tarjetaUso")
+        caja.setStyleSheet(hoja_tarjeta(t))
+        caja.setFixedWidth(300)
+        sombra = QGraphicsDropShadowEffect(caja)
+        sombra.setBlurRadius(34)
+        sombra.setOffset(0, 8)
+        sombra.setColor(QColor(*t["sombra"]))
+        caja.setGraphicsEffect(sombra)
+        fuera.addWidget(caja)
+        v = QVBoxLayout(caja)
+        v.setContentsMargins(16, 14, 16, 14)
+        v.setSpacing(6)
+        cabeza = QLabel("USO DE TOKENS")
+        cabeza.setObjectName("tCabeza")
+        v.addWidget(cabeza)
+        filas = U.filas(medidor)
+        if not filas:
+            l = QLabel("Aún no hay datos. Aparecen después del primer pedido de este chat.")
+            l.setObjectName("tValor")
+            l.setWordWrap(True)
+            v.addWidget(l)
+        for f in filas:
+            v.addSpacing(4)
+            h = QHBoxLayout()
+            titulo = QLabel(f["titulo"])
+            titulo.setObjectName("tTitulo")
+            h.addWidget(titulo)
+            h.addStretch()
+            v.addLayout(h)
+            v.addWidget(self._barra(t, f["fraccion"], f["tipo"]))
+            detalle = QLabel(f["detalle"])
+            detalle.setObjectName("tValor")
+            detalle.setWordWrap(True)
+            v.addWidget(detalle)
+        linea = QFrame()
+        linea.setObjectName("linea")
+        v.addSpacing(6)
+        v.addWidget(linea)
+        texto_pie = U.pie(medidor)
+        nota = (texto_pie + "\n" if texto_pie else "") + (
+            "Solo informativo: no corta el trabajo. Un chat nuevo vacía la memoria; el plan se renueva solo."
+        )
+        pie = QLabel(nota)
+        pie.setObjectName("tPie")
+        pie.setWordWrap(True)
+        v.addWidget(pie)
+
+    @staticmethod
+    def _barra(t, fraccion, tipo):
+        b = QProgressBar()
+        b.setRange(0, 1000)
+        b.setValue(int(1000 * min(1.0, max(0.0, fraccion))))
+        b.setTextVisible(False)
+        b.setFixedHeight(5)
+        if fraccion >= 0.85:
+            c1, c2 = t["rojo"], t["rojo2"]
+        elif fraccion >= 0.6:
+            c1, c2 = t["ambar"], t["ambar"]
+        elif tipo == "plan":
+            c1, c2 = t["plan2"], t["plan"]
+        else:
+            c1, c2 = t["morado"], t["acento"]
+        b.setStyleSheet(
+            f"QProgressBar {{ background:{t['pista']}; border:none; border-radius:2px; }}"
+            f"QProgressBar::chunk {{ border-radius:2px; background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {c1}, stop:1 {c2}); }}"
+        )
+        return b
+
+    def mostrar_bajo(self, ancla: QWidget):
+        self.adjustSize()
+        punto = ancla.mapToGlobal(QPoint(ancla.width(), ancla.height()))
+        self.move(punto.x() - self.width() + 10, punto.y() - 4)
+        self.show()
+
+
 # ================================================================================================== panel
 class PanelChat(QDockWidget):
     def __init__(self, iface, asegurar_conexion):
@@ -275,16 +472,21 @@ class PanelChat(QDockWidget):
         self.reloj = QTimer(self)
         self.reloj.timeout.connect(self._tic)
         self.estado_texto = ""
+        self.medidor = U.Medidor()
         self._construir()
         self._cargar_seleccion()
 
     # ---------------------------------------------------------------------------------------------- interfaz
+    def _oscuro(self) -> bool:
+        return ajuste("apariencia", "oscuro") == "oscuro" or es_oscuro(self)
+
     def _construir(self):
-        self.t = tema(es_oscuro(self))
+        self.t = tema(self._oscuro())
         t = self.t
         raiz = QWidget()
         raiz.setObjectName("chaskiRaiz")
         raiz.setStyleSheet(hoja_de_estilo(t))
+        self.raiz = raiz
         lay = QVBoxLayout(raiz)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
@@ -301,22 +503,22 @@ class PanelChat(QDockWidget):
                 28, 28, _e(Qt, "AspectRatioMode.KeepAspectRatio"), _e(Qt, "TransformationMode.SmoothTransformation")
             )
         )
-        titulo = QLabel(
-            f"<span style='font-size:15px;font-weight:700;color:{t['tinta']}'>Chaski</span>"
-            f"<span style='font-size:15px;font-weight:700;color:{t['acento']}'> GIS</span>"
-            f"<br><span style='font-size:10px;color:{t['suave']};letter-spacing:1px'>BY ANDEANX</span>"
-        )
+        self.titulo = QLabel()
+        self._pintar_titulo()
         cab.addWidget(logo)
-        cab.addWidget(titulo)
+        cab.addWidget(self.titulo)
         cab.addStretch()
         self.lbl_qgis = QLabel()
         self.lbl_qgis.setObjectName("chip")
         self.lbl_qgis.setToolTip("Canal local entre el chat y este QGIS")
-        cab.addWidget(self.lbl_qgis)
+        cab.addWidget(self.lbl_qgis, 0, _e(Qt, "AlignmentFlag.AlignVCenter"))
         self.b_nuevo = self._boton("mActionNewMap.svg", "Nuevo chat", self.nuevo_chat)
         self.b_ajustes = self._boton("mActionOptions.svg", "Ajustes del chat", self.abrir_ajustes)
         cab.addWidget(self.b_nuevo)
         cab.addWidget(self.b_ajustes)
+        self.anillo = Anillo(t)
+        self.anillo.pulsado.connect(self._ver_uso)
+        cab.addWidget(self.anillo)
         lay.addWidget(cabecera)
 
         # agente y modelo
@@ -361,12 +563,15 @@ class PanelChat(QDockWidget):
         self.lista.setSpacing(10)
         self.lista.addStretch()
         self.scroll.setWidget(self.contenido)
+        self.scroll.viewport().setAutoFillBackground(False)  # deja ver el degradado del fondo
+        self.contenido.setAutoFillBackground(False)
         lay.addWidget(self.scroll, 1)
 
         # escritura
         abajo = QWidget()
+        abajo.setObjectName("chaskiAbajo")
         va = QVBoxLayout(abajo)
-        va.setContentsMargins(10, 4, 10, 10)
+        va.setContentsMargins(12, 4, 12, 14)
         va.setSpacing(5)
         self.lbl_estado = QLabel()
         self.lbl_estado.setObjectName("estado")
@@ -374,33 +579,80 @@ class PanelChat(QDockWidget):
         self.caja_entrada = QFrame()
         self.caja_entrada.setObjectName("cajaEntrada")
         vc = QVBoxLayout(self.caja_entrada)
-        vc.setContentsMargins(10, 8, 8, 8)
+        vc.setContentsMargins(12, 8, 8, 8)
         vc.setSpacing(4)
         self.entrada = Entrada()
         self.entrada.setObjectName("entrada")
         self.entrada.setPlaceholderText("Pide algo, por ejemplo: «recorta la geología con mi área de estudio»")
-        self.entrada.setMaximumHeight(84)
-        self.entrada.setMinimumHeight(44)
+        self.entrada.setMaximumHeight(72)
+        self.entrada.setMinimumHeight(40)
         self.entrada.enviar.connect(self.enviar)
-        self.entrada.foco.connect(lambda f: self._marcar(self.caja_entrada, "foco", f))
+        self.entrada.foco.connect(self._foco_entrada)
         vc.addWidget(self.entrada)
         pie = QHBoxLayout()
         pie.setSpacing(6)
         self.lbl_pie = QLabel()
         self.lbl_pie.setObjectName("pie")
         self.lbl_pie.setWordWrap(True)
-        self.b_enviar = QPushButton("Enviar")
+        self.b_enviar = QPushButton("↑")
         self.b_enviar.setObjectName("enviar")
         self.b_enviar.setCursor(_e(Qt, "CursorShape.PointingHandCursor"))
-        self.b_enviar.setToolTip("Enter envía · Shift+Enter salta de línea")
+        self.b_enviar.setToolTip("Enviar (Enter) · Shift+Enter salta de línea")
         self.b_enviar.clicked.connect(self._boton_enviar)
         pie.addWidget(self.lbl_pie, 1)
-        pie.addWidget(self.b_enviar)
+        pie.addWidget(self.b_enviar, 0, _e(Qt, "AlignmentFlag.AlignBottom"))
         vc.addLayout(pie)
         va.addWidget(self.caja_entrada)
         lay.addWidget(abajo)
         self.setWidget(raiz)
         self._bienvenida()
+
+    def _pintar_titulo(self):
+        t = self.t
+        self.titulo.setText(
+            f"<span style='font-size:15px;font-weight:700;color:{t['tinta']}'>Chaski</span>"
+            f"<span style='font-size:15px;font-weight:700;color:{t['acento']}'> GIS</span>"
+            f"<br><span style='font-size:9px;color:{t['tenue']};letter-spacing:2px'>BY ANDEANX</span>"
+        )
+
+    def aplicar_tema(self):
+        """Vuelve a pintar el chat con la apariencia elegida (los mensajes ya escritos conservan sus colores)."""
+        self.t = tema(self._oscuro())
+        self.raiz.setStyleSheet(hoja_de_estilo(self.t))
+        self.anillo.t = self.t
+        self.anillo.update()
+        self._pintar_titulo()
+        self._actualizar_pie()
+
+    def _foco_entrada(self, activo):
+        """Al escribir, la caja se enciende con un halo difuso morado."""
+        self._marcar(self.caja_entrada, "foco", activo)
+        if activo:
+            halo = QGraphicsDropShadowEffect(self.caja_entrada)
+            halo.setBlurRadius(28)
+            halo.setOffset(0, 0)
+            halo.setColor(QColor(*self.t["brillo"]))
+            self.caja_entrada.setGraphicsEffect(halo)
+        else:
+            self.caja_entrada.setGraphicsEffect(None)
+
+    # ------------------------------------------------------------------------------------------------- uso
+    def _actualizar_medidor(self):
+        m = self.medidor
+        libre, fc, fp = m.libre(), m.fraccion_contexto(), m.fraccion_plan()
+        if libre is None:
+            ayuda = "Uso de tokens: aparece después del primer pedido. Clic para ver el detalle."
+        else:
+            partes = [f"Queda {U.porcentaje(libre)}"]
+            if fc is not None:
+                partes.append(f"memoria del chat {U.porcentaje(fc)} usada")
+            if fp is not None:
+                partes.append(f"plan {U.porcentaje(fp)} usado")
+            ayuda = " · ".join(partes) + ". Clic para ver el detalle."
+        self.anillo.fijar(fc, fp, libre, ayuda)
+
+    def _ver_uso(self):
+        TarjetaUso(self, self.t, self.medidor).mostrar_bajo(self.anillo)
 
     def _marcar(self, w, propiedad, valor):
         """Cambia una propiedad que usa la hoja de estilo (foco, detener...) y repinta."""
@@ -501,6 +753,9 @@ class PanelChat(QDockWidget):
 
     def _agente_cambiado(self, *_):
         a = self.agente_actual()
+        if ajuste("agente", "") != a:
+            self.medidor.reiniciar(todo=True)  # otro agente: otro plan y otra memoria
+            self._actualizar_medidor()
         guardar("agente", a)
         tipo, ident = a.split(":", 1)
         modelos = E.AGENTES_CLI[ident]["modelos"] if tipo == "cli" else P.PROVEEDORES[ident].modelos
@@ -583,7 +838,10 @@ class PanelChat(QDockWidget):
         v = QVBoxLayout(caja)
         v.setContentsMargins(12, 9, 12, 10)
         v.setSpacing(4)
-        quien = QLabel(f"<span style='color:{t['acento']};font-weight:700;font-size:11px;letter-spacing:1px'>CHASKI</span>")
+        quien = QLabel(
+            f"<span style='color:{t['acento']};font-size:8px'>◆</span>&nbsp;"
+            f"<span style='color:{t['suave']};font-weight:700;font-size:10px;letter-spacing:2px'>CHASKI</span>"
+        )
         v.addWidget(quien)
         l = QLabel()
         l.setObjectName("cuerpo")
@@ -592,7 +850,7 @@ class PanelChat(QDockWidget):
         l.setOpenExternalLinks(True)
         l.setTextInteractionFlags(_e(Qt, "TextInteractionFlag.TextBrowserInteraction"))
         l.texto_crudo = texto
-        l.setText(md_a_html(texto))
+        l.setText(md_a_html(texto, t["acento"]))
         v.addWidget(l)
         self._agregar(caja)
         self.ultimo_texto = l
@@ -726,7 +984,8 @@ class PanelChat(QDockWidget):
             self.bienvenida.hide()
         self.entrada.clear()
         self._burbuja_usuario(texto)
-        self.b_enviar.setText("Detener")
+        self.b_enviar.setText("■")
+        self.b_enviar.setToolTip("Detener")
         self._marcar(self.b_enviar, "detener", True)
         self.t_inicio = time.monotonic()
         self.reloj.start(500)
@@ -863,7 +1122,7 @@ class PanelChat(QDockWidget):
                 self._burbuja_agente(d["texto"])
             else:
                 self.ultimo_texto.texto_crudo += d["texto"]
-                self.ultimo_texto.setText(md_a_html(self.ultimo_texto.texto_crudo))
+                self.ultimo_texto.setText(md_a_html(self.ultimo_texto.texto_crudo, self.t["acento"]))
         elif tipo == "herramienta":
             self.ultimo_texto = None
             self._fila_herramienta(d.get("id"), d.get("nombre", ""), d.get("argumentos") or {})
@@ -871,6 +1130,9 @@ class PanelChat(QDockWidget):
             self._resultado(d)
         elif tipo == "permiso":
             self._pedir_permiso(d)
+        elif tipo == "uso":
+            self.medidor.sumar(d)
+            self._actualizar_medidor()
         elif tipo == "aviso":
             self._aviso(d["texto"])
         elif tipo == "modelo":  # el agente cambió solo de modelo (el elegido no estaba disponible)
@@ -884,7 +1146,8 @@ class PanelChat(QDockWidget):
             tokens = uso.get("total_tokens") or (uso.get("input_tokens", 0) + uso.get("output_tokens", 0))
             seg = time.monotonic() - self.t_inicio
             self.lbl_estado.setText(f"Listo en {seg:.0f} s" + (f" · {tokens:,} tokens".replace(",", " ") if tokens else ""))
-            self.b_enviar.setText("Enviar")
+            self.b_enviar.setText("↑")
+            self.b_enviar.setToolTip("Enviar (Enter) · Shift+Enter salta de línea")
             self._marcar(self.b_enviar, "detener", False)
             self.b_enviar.setEnabled(True)
             self._actualizar_pie()
@@ -915,11 +1178,14 @@ class PanelChat(QDockWidget):
         self.bienvenida = None
         self._bienvenida()
         self.lbl_estado.clear()
+        self.medidor.reiniciar()  # la memoria se vacía; el plan es de la cuenta y se conserva
+        self._actualizar_medidor()
 
     def abrir_ajustes(self):
         d = DialogoAjustes(self)
         if d.exec() if hasattr(d, "exec") else d.exec_():
             self.motor_firma = None  # el próximo mensaje usa los ajustes nuevos
+            self.aplicar_tema()
             self._agente_cambiado()
 
     def cerrar_todo(self):
@@ -1117,6 +1383,11 @@ class DialogoAjustes(QDialog):
         self.k_ctx = QCheckBox("Contarle al modelo qué capas y CRS tiene el proyecto en cada pedido")
         self.k_ctx.setChecked(ajuste("contexto", True))
         f.addRow(self.k_ctx)
+        self.c_apariencia = QComboBox()
+        self.c_apariencia.addItem("Oscuro (recomendado)", "oscuro")
+        self.c_apariencia.addItem("Según el tema de QGIS", "qgis")
+        self.c_apariencia.setCurrentIndex(max(0, self.c_apariencia.findData(ajuste("apariencia", "oscuro"))))
+        f.addRow("Apariencia", self.c_apariencia)
         return w
 
     # ------------------------------------------------------------------------------------------ otros programas
@@ -1187,4 +1458,5 @@ class DialogoAjustes(QDialog):
         guardar("max_pasos", self.s_pasos.value())
         guardar("imagenes", self.k_img.isChecked())
         guardar("contexto", self.k_ctx.isChecked())
+        guardar("apariencia", self.c_apariencia.currentData())
         self.accept()
