@@ -20,5 +20,10 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v v="## $version" '$0 ~ "^"v {s=1; next} /^## / && s {exit} s' CHANGELOG.md > notas.md
-          gh release create "$GITHUB_REF_NAME" "chaski_gis_qgis_${GITHUB_REF_NAME}.zip" \
-            --title "Chaski GIS by AndeanX ${GITHUB_REF_NAME}" --notes-file notas.md
+          # si el Release ya se creó a mano (por ejemplo con los videos), solo se reemplaza el ZIP
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "chaski_gis_qgis_${GITHUB_REF_NAME}.zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "chaski_gis_qgis_${GITHUB_REF_NAME}.zip" \
+              --title "Chaski GIS by AndeanX ${GITHUB_REF_NAME}" --notes-file notas.md
+          fi
