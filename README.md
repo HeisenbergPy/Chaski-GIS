@@ -127,8 +127,10 @@ panel al costado del mapa: escribes el pedido, eliges el agente y el modelo, y v
 vistas del mapa y la respuesta, sin salir de QGIS.
 
 <p align="center">
-  <img src="recursos/chat-qgis.png" alt="Panel de chat de Chaski GIS dentro de QGIS 4.2" width="380"><br>
-  <sub>Claude Code (modelo haiku) trabajando dentro de QGIS 4.2 con las herramientas de Chaski GIS.</sub>
+  <img src="recursos/chat-qgis.webp" alt="Chat de Chaski GIS junto al mapa en QGIS 4.2" width="900"><br>
+  <sub>Un solo pedido en QGIS 4.2: el agente (Claude Code, modelo sonnet) carga el DEM Copernicus y capas de
+  OpenStreetMap de Machu Picchu, aplica tintas hipsométricas con sombreado, recorta ríos y vías al área, etiqueta los
+  nevados y revisa la vista antes de responder.</sub>
 </p>
 
 **Agentes y modelos.** Se cambian desde el mismo panel; la lista de modelos se pide al proveedor con el botón de
