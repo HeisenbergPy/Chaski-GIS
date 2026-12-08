@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - name: Estilo del código
-        run: uvx ruff check src pruebas qgis_plugin docs
+        run: uvx ruff check src pruebas qgis_plugin docs scripts
       - run: uv venv --python 3.12
       - run: uv pip install -e ".[pruebas]"
       - name: Pruebas

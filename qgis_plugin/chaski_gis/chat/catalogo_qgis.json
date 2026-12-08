@@ -1,0 +1,1575 @@
+{
+ "generado_con": "scripts/catalogo_qgis.py",
+ "instrucciones": "Chaski GIS by AndeanX v0.3.0. Conecta con QGIS, ArcGIS Pro, ArcMap, los datos de la PC y datos geográficos de la web.\nReglas: nunca sobrescribir datos del usuario (los resultados van a archivos nuevos); antes de unir tablas, usa\ndatos_comparar_claves; para datos que no tiene el usuario, busca primero con web_buscar_fuentes y ofrece opciones\n(fuente, resolución, fecha, licencia) antes de descargar; cita la fuente (cada descarga deja un *_fuente.txt).\nLas zonas (bbox) van en grados: [oeste, sur, este, norte]. Para el Perú, UTM 17S = EPSG:32717, 18S = 32718, 19S = 32719.\nDespués de cambiar algo en QGIS, usa qgis_ver_mapa para revisar el resultado. Las herramientas arcgis_* sirven para\nArcGIS Pro y ArcMap 10.x (parámetro programa; un .mxd siempre va a ArcMap).\nSi el usuario no sabe por dónde empezar, pide ideas o una recomendación: chaski_recomendar (paso a paso), chaski_ideas\n(proyectos) y chaski_consejo (clases, colores, escala, proyección, formatos). Ofrece opciones y recomienda una.\nSin QGIS ni ArcGIS abiertos también se puede trabajar: datos_* (geoprocesos, formatos, coordenadas, gráficos) y\nraster_* (pendiente, índices, perfiles, estadísticas).",
+ "herramientas": [
+  {
+   "name": "qgis_estado",
+   "title": "QGIS: proyecto abierto",
+   "description": "Proyecto abierto en QGIS: ruta, CRS, capas, layouts y extensión visible.",
+   "inputSchema": {
+    "properties": {},
+    "title": "qgis_estadoArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: proyecto abierto",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "proyecto",
+   "args": {},
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_capas",
+   "title": "QGIS: capas",
+   "description": "Capas del proyecto de QGIS con tipo, fuente, CRS y cantidad de elementos.",
+   "inputSchema": {
+    "properties": {},
+    "title": "qgis_capasArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: capas",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "capas",
+   "args": {},
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_cargar",
+   "title": "QGIS: cargar archivo",
+   "description": "Carga un archivo en QGIS: SHP, GPKG/GDB (capa), TIF, Excel (hoja), CSV o Excel con x/y (puntos; crs de esas\n    coordenadas, p. ej. EPSG:32718), KML, GeoJSON...",
+   "inputSchema": {
+    "properties": {
+     "ruta": {
+      "title": "Ruta",
+      "type": "string"
+     },
+     "nombre": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Nombre"
+     },
+     "capa": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Capa"
+     },
+     "hoja": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Hoja"
+     },
+     "x": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "X"
+     },
+     "y": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Y"
+     },
+     "crs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Crs"
+     },
+     "grupo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Grupo"
+     }
+    },
+    "required": [
+     "ruta"
+    ],
+    "title": "qgis_cargarArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: cargar archivo",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "cargar_capa",
+   "args": {
+    "ruta": "ruta",
+    "nombre": "nombre",
+    "capa": "capa",
+    "hoja": "hoja",
+    "x": "x",
+    "y": "y",
+    "crs": "crs",
+    "grupo": "grupo"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_cargar_servicio",
+   "title": "QGIS: cargar servicio web",
+   "description": "Agrega un servicio web: tipo = wms, wfs, xyz, arcgis_feature (capa vectorial) o arcgis_map (imagen).",
+   "inputSchema": {
+    "properties": {
+     "tipo": {
+      "title": "Tipo",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "capa": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Capa"
+     },
+     "nombre": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Nombre"
+     },
+     "crs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Crs"
+     },
+     "grupo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Grupo"
+     }
+    },
+    "required": [
+     "tipo",
+     "url"
+    ],
+    "title": "qgis_cargar_servicioArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: cargar servicio web",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": true
+   },
+   "cmd": "cargar_servicio",
+   "args": {
+    "tipo": "tipo",
+    "url": "url",
+    "capa": "capa",
+    "nombre": "nombre",
+    "crs": "crs",
+    "grupo": "grupo"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_info_capa",
+   "title": "QGIS: detalle de capa",
+   "description": "Detalle de una capa de QGIS: campos, tipo de geometría, CRS, extensión, estadísticas de bandas.",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     }
+    },
+    "required": [
+     "capa"
+    ],
+    "title": "qgis_info_capaArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: detalle de capa",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "info_capa",
+   "args": {
+    "capa": "capa"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_atributos",
+   "title": "QGIS: tabla de atributos",
+   "description": "Lee la tabla de atributos (con filtro opcional en expresión QGIS, p. ej. \"area_ha\" > 10).",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     },
+     "limite": {
+      "default": 50,
+      "title": "Limite",
+      "type": "integer"
+     },
+     "filtro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Filtro"
+     },
+     "campos": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Campos"
+     },
+     "solo_seleccion": {
+      "default": false,
+      "title": "Solo Seleccion",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "capa"
+    ],
+    "title": "qgis_atributosArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: tabla de atributos",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "atributos",
+   "args": {
+    "capa": "capa",
+    "limite": "limite",
+    "filtro": "filtro",
+    "campos": "campos",
+    "solo_seleccion": "solo_seleccion"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_valores",
+   "title": "QGIS: valores de un campo",
+   "description": "Valores únicos de un campo con su conteo, o estadísticas si es numérico.",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     },
+     "campo": {
+      "title": "Campo",
+      "type": "string"
+     },
+     "limite": {
+      "default": 200,
+      "title": "Limite",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "capa",
+     "campo"
+    ],
+    "title": "qgis_valoresArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: valores de un campo",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "valores",
+   "args": {
+    "capa": "capa",
+    "campo": "campo",
+    "limite": "limite"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_seleccionar",
+   "title": "QGIS: seleccionar por expresión",
+   "description": "Selecciona elementos con una expresión QGIS (p. ej. \"litologia\" LIKE '%granito%').",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     },
+     "expresion": {
+      "title": "Expresion",
+      "type": "string"
+     }
+    },
+    "required": [
+     "capa",
+     "expresion"
+    ],
+    "title": "qgis_seleccionarArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: seleccionar por expresión",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "seleccionar",
+   "args": {
+    "capa": "capa",
+    "expresion": "expresion"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_actualizar_campo",
+   "title": "QGIS: calculadora de campos",
+   "description": "Calculadora de campos: crea o actualiza un campo con una expresión (p. ej. $area/10000). Por defecto en una copia.",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     },
+     "campo": {
+      "title": "Campo",
+      "type": "string"
+     },
+     "expresion": {
+      "title": "Expresion",
+      "type": "string"
+     },
+     "filtro": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Filtro"
+     },
+     "tipo": {
+      "default": "decimal",
+      "title": "Tipo",
+      "type": "string"
+     },
+     "en_copia": {
+      "default": true,
+      "title": "En Copia",
+      "type": "boolean"
+     },
+     "ruta_copia": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Ruta Copia"
+     }
+    },
+    "required": [
+     "capa",
+     "campo",
+     "expresion"
+    ],
+    "title": "qgis_actualizar_campoArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: calculadora de campos",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "actualizar_campo",
+   "args": {
+    "capa": "capa",
+    "campo": "campo",
+    "expresion": "expresion",
+    "filtro": "filtro",
+    "tipo": "tipo",
+    "en_copia": "en_copia",
+    "ruta_copia": "ruta_copia"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_buscar_algoritmos",
+   "title": "QGIS: buscar algoritmos",
+   "description": "Busca entre todos los algoritmos de Processing (QGIS, GDAL, GRASS, SAGA...) por palabras.",
+   "inputSchema": {
+    "properties": {
+     "texto": {
+      "title": "Texto",
+      "type": "string"
+     },
+     "limite": {
+      "default": 40,
+      "title": "Limite",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "texto"
+    ],
+    "title": "qgis_buscar_algoritmosArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: buscar algoritmos",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "buscar_algoritmos",
+   "args": {
+    "texto": "texto",
+    "limite": "limite"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_ayuda_algoritmo",
+   "title": "QGIS: ayuda de algoritmo",
+   "description": "Parámetros de un algoritmo de Processing (nombre, tipo, opciones, si es opcional) y su descripción.",
+   "inputSchema": {
+    "properties": {
+     "algoritmo": {
+      "title": "Algoritmo",
+      "type": "string"
+     }
+    },
+    "required": [
+     "algoritmo"
+    ],
+    "title": "qgis_ayuda_algoritmoArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: ayuda de algoritmo",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "ayuda_algoritmo",
+   "args": {
+    "algoritmo": "algoritmo"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_algoritmo",
+   "title": "QGIS: ejecutar algoritmo",
+   "description": "Ejecuta cualquier algoritmo de Processing (p. ej. native:buffer, gdal:slope, native:clip). Las capas se pasan por\n    nombre; las salidas sin ruta quedan temporales y se cargan al mapa.",
+   "inputSchema": {
+    "properties": {
+     "algoritmo": {
+      "title": "Algoritmo",
+      "type": "string"
+     },
+     "parametros": {
+      "additionalProperties": true,
+      "title": "Parametros",
+      "type": "object"
+     },
+     "cargar": {
+      "default": true,
+      "title": "Cargar",
+      "type": "boolean"
+     },
+     "nombre": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Nombre"
+     }
+    },
+    "required": [
+     "algoritmo",
+     "parametros"
+    ],
+    "title": "qgis_algoritmoArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: ejecutar algoritmo",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "ejecutar_algoritmo",
+   "args": {
+    "algoritmo": "algoritmo",
+    "parametros": "parametros",
+    "cargar": "cargar",
+    "nombre": "nombre"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_estilo",
+   "title": "QGIS: simbología",
+   "description": "Simbología: tipo = simple, categorizado, graduado, raster_color, sombreado o archivo (.qml/.sld).\n    rampa = nombre de rampa de QGIS (Spectral, Viridis, RdYlGn, Blues...) o colores propios separados por comas\n    ('#2d6a4f,#f1e3c6,#8d6e63,#ffffff', de menor a mayor); colores = {valor: '#hex'} para categorías,\n    y la leyenda sigue ese orden. En puntos: grosor = tamaño en mm y forma = circulo, cuadrado, rombo, triangulo,\n    estrella o cruz. modo = multiplicar (un sombreado sobre la geología), pantalla, superponer o normal.",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     },
+     "tipo": {
+      "default": "simple",
+      "title": "Tipo",
+      "type": "string"
+     },
+     "campo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Campo"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Color"
+     },
+     "color_borde": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Color Borde"
+     },
+     "grosor": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Grosor"
+     },
+     "opacidad": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Opacidad"
+     },
+     "rampa": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Rampa"
+     },
+     "clases": {
+      "default": 5,
+      "title": "Clases",
+      "type": "integer"
+     },
+     "metodo": {
+      "default": "jenks",
+      "title": "Metodo",
+      "type": "string"
+     },
+     "cortes": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Cortes"
+     },
+     "colores": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Colores"
+     },
+     "invertir": {
+      "default": false,
+      "title": "Invertir",
+      "type": "boolean"
+     },
+     "archivo_estilo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Archivo Estilo"
+     },
+     "forma": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Forma"
+     },
+     "modo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Modo"
+     }
+    },
+    "required": [
+     "capa"
+    ],
+    "title": "qgis_estiloArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: simbología",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "estilo",
+   "args": {
+    "capa": "capa",
+    "tipo": "tipo",
+    "campo": "campo",
+    "color": "color",
+    "color_borde": "color_borde",
+    "grosor": "grosor",
+    "opacidad": "opacidad",
+    "rampa": "rampa",
+    "clases": "clases",
+    "metodo": "metodo",
+    "cortes": "cortes",
+    "colores": "colores",
+    "invertir": "invertir",
+    "archivo_estilo": "archivo_estilo",
+    "forma": "forma",
+    "modo": "modo"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_etiquetas",
+   "title": "QGIS: etiquetas",
+   "description": "Activa o quita etiquetas de una capa con un campo o una expresión. letra = nombre de la fuente\n    (p. ej. 'BankGothic Md BT'); por defecto Arial.",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     },
+     "campo": {
+      "title": "Campo",
+      "type": "string"
+     },
+     "tamano": {
+      "default": 9,
+      "title": "Tamano",
+      "type": "number"
+     },
+     "color": {
+      "default": "#222222",
+      "title": "Color",
+      "type": "string"
+     },
+     "halo": {
+      "default": true,
+      "title": "Halo",
+      "type": "boolean"
+     },
+     "activar": {
+      "default": true,
+      "title": "Activar",
+      "type": "boolean"
+     },
+     "letra": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Letra"
+     },
+     "negrita": {
+      "default": false,
+      "title": "Negrita",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "capa",
+     "campo"
+    ],
+    "title": "qgis_etiquetasArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: etiquetas",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "etiquetas",
+   "args": {
+    "capa": "capa",
+    "campo": "campo",
+    "tamano": "tamano",
+    "color": "color",
+    "halo": "halo",
+    "activar": "activar",
+    "letra": "letra",
+    "negrita": "negrita"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_zoom",
+   "title": "QGIS: acercar",
+   "description": "Acerca el mapa a una capa o a una zona.",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Capa"
+     },
+     "bbox": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "number"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Bbox"
+     },
+     "crs": {
+      "default": "EPSG:4326",
+      "title": "Crs",
+      "type": "string"
+     }
+    },
+    "title": "qgis_zoomArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: acercar",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "zoom",
+   "args": {
+    "capa": "capa",
+    "bbox": "bbox",
+    "crs": "crs"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_organizar",
+   "title": "QGIS: organizar capas",
+   "description": "Muestra u oculta, mueve (0 = arriba), renombra o quita una capa del proyecto (el archivo no se borra). grupo =\n    la pone en un grupo del árbol de capas (se crea si no existe), para dejar el proyecto ordenado.",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     },
+     "visible": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Visible"
+     },
+     "posicion": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Posicion"
+     },
+     "quitar": {
+      "default": false,
+      "title": "Quitar",
+      "type": "boolean"
+     },
+     "renombrar": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Renombrar"
+     },
+     "grupo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Grupo"
+     }
+    },
+    "required": [
+     "capa"
+    ],
+    "title": "qgis_organizarArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: organizar capas",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "organizar",
+   "args": {
+    "capa": "capa",
+    "visible": "visible",
+    "posicion": "posicion",
+    "quitar": "quitar",
+    "renombrar": "renombrar",
+    "grupo": "grupo"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_guardar_capa",
+   "title": "QGIS: exportar capa",
+   "description": "Exporta una capa a archivo (SHP, GPKG, GeoJSON, KML, XLSX, CSV, DXF o TIF), opcionalmente reproyectada.",
+   "inputSchema": {
+    "properties": {
+     "capa": {
+      "title": "Capa",
+      "type": "string"
+     },
+     "ruta": {
+      "title": "Ruta",
+      "type": "string"
+     },
+     "crs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Crs"
+     },
+     "solo_seleccion": {
+      "default": false,
+      "title": "Solo Seleccion",
+      "type": "boolean"
+     },
+     "cargar": {
+      "default": true,
+      "title": "Cargar",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "capa",
+     "ruta"
+    ],
+    "title": "qgis_guardar_capaArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: exportar capa",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "guardar_capa",
+   "args": {
+    "capa": "capa",
+    "ruta": "ruta",
+    "crs": "crs",
+    "solo_seleccion": "solo_seleccion",
+    "cargar": "cargar"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_ver_mapa",
+   "title": "QGIS: ver el mapa",
+   "description": "Captura el mapa visible en QGIS para revisarlo.",
+   "inputSchema": {
+    "properties": {
+     "ancho": {
+      "default": 1400,
+      "title": "Ancho",
+      "type": "integer"
+     }
+    },
+    "title": "qgis_ver_mapaArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: ver el mapa",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "exportar_vista",
+   "args": {
+    "ancho": "ancho"
+   },
+   "fijos": {
+    "ruta": "$PNG"
+   },
+   "imagen": true
+  },
+  {
+   "name": "qgis_crear_layout",
+   "title": "QGIS: crear layout",
+   "description": "Crea un layout con mapa, título, leyenda, escala, norte y grilla. Con 'plantilla' (.qpt) usa tu diseño propio:\n    una ruta o solo el nombre de una plantilla del perfil privado (CHASKI_PERFIL), por ejemplo 'mi_a4_vertical'.\n    leyenda = capas que van en la leyenda, en ese orden.\n    marcos (con plantilla): mapas secundarios por su id, p. ej. {\"ubicacion\": {\"capas\": [\"Departamentos\"],\n    \"capa\": \"Departamentos\", \"crs\": \"EPSG:4326\", \"muestra\": \"mapa\"}, \"detalle\": {\"capas\": [\"Imagen\"], \"bbox\": [...],\n    \"escala\": 30000}}. capas = las que se ven en ese mapa; muestra = dibuja como recuadro el encuadre de otro mapa;\n    fondo = color de fondo del mapa (p. ej. '#bfe3f5' para el mar). textos = {id del texto en la plantilla: texto nuevo}.",
+   "inputSchema": {
+    "properties": {
+     "nombre": {
+      "title": "Nombre",
+      "type": "string"
+     },
+     "titulo": {
+      "title": "Titulo",
+      "type": "string"
+     },
+     "capa_extension": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Capa Extension"
+     },
+     "tamano": {
+      "default": "A4",
+      "title": "Tamano",
+      "type": "string"
+     },
+     "orientacion": {
+      "default": "horizontal",
+      "title": "Orientacion",
+      "type": "string"
+     },
+     "subtitulo": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Subtitulo"
+     },
+     "autor": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Autor"
+     },
+     "fuente": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Fuente"
+     },
+     "plantilla": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Plantilla"
+     },
+     "leyenda": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Leyenda"
+     },
+     "grilla": {
+      "default": true,
+      "title": "Grilla",
+      "type": "boolean"
+     },
+     "escala": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Escala"
+     },
+     "marcos": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "additionalProperties": true,
+         "type": "object"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Marcos"
+     },
+     "textos": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "type": "string"
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Textos"
+     }
+    },
+    "required": [
+     "nombre",
+     "titulo"
+    ],
+    "title": "qgis_crear_layoutArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: crear layout",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "crear_layout",
+   "args": {
+    "nombre": "nombre",
+    "titulo": "titulo",
+    "capa_extension": "capa_extension",
+    "tamano": "tamano",
+    "orientacion": "orientacion",
+    "subtitulo": "subtitulo",
+    "autor": "autor",
+    "fuente": "fuente",
+    "plantilla": "plantilla",
+    "leyenda": "leyenda",
+    "grilla": "grilla",
+    "escala": "escala",
+    "marcos": "marcos",
+    "textos": "textos"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_exportar_layout",
+   "title": "QGIS: exportar layout",
+   "description": "Exporta un layout a PDF, PNG, JPG, TIF o SVG (nunca sobrescribe).",
+   "inputSchema": {
+    "properties": {
+     "nombre": {
+      "title": "Nombre",
+      "type": "string"
+     },
+     "ruta": {
+      "title": "Ruta",
+      "type": "string"
+     },
+     "dpi": {
+      "default": 300,
+      "title": "Dpi",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "nombre",
+     "ruta"
+    ],
+    "title": "qgis_exportar_layoutArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: exportar layout",
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "exportar_layout",
+   "args": {
+    "nombre": "nombre",
+    "ruta": "ruta",
+    "dpi": "dpi"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_ver_layout",
+   "title": "QGIS: ver layout",
+   "description": "Vista previa de un layout como imagen, para revisarlo antes de exportarlo.",
+   "inputSchema": {
+    "properties": {
+     "nombre": {
+      "title": "Nombre",
+      "type": "string"
+     },
+     "dpi": {
+      "default": 60,
+      "title": "Dpi",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "nombre"
+    ],
+    "title": "qgis_ver_layoutArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: ver layout",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "exportar_layout",
+   "args": {
+    "nombre": "nombre",
+    "dpi": "dpi"
+   },
+   "fijos": {
+    "ruta": "$PNG",
+    "sobrescribir": true
+   },
+   "imagen": true
+  },
+  {
+   "name": "qgis_abrir_layout",
+   "title": "QGIS: abrir layout en el diseñador",
+   "description": "Abre el layout en el diseñador de QGIS, para verlo y seguir editándolo a mano.",
+   "inputSchema": {
+    "properties": {
+     "nombre": {
+      "title": "Nombre",
+      "type": "string"
+     }
+    },
+    "required": [
+     "nombre"
+    ],
+    "title": "qgis_abrir_layoutArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: abrir layout en el diseñador",
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+   },
+   "cmd": "abrir_layout",
+   "args": {
+    "nombre": "nombre"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_proyecto",
+   "title": "QGIS: guardar o abrir proyecto",
+   "description": "accion = guardar_como (copia nueva), guardar (sobre el actual, solo con forzar=True), abrir (otro proyecto),\n    crs (cambia el sistema de coordenadas del proyecto, p. ej. crs='EPSG:32718' para UTM 18 Sur)\n    o fondo (color de fondo del mapa, p. ej. color='#bfe3f5' para que el mar se vea celeste).",
+   "inputSchema": {
+    "properties": {
+     "accion": {
+      "title": "Accion",
+      "type": "string"
+     },
+     "ruta": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Ruta"
+     },
+     "forzar": {
+      "default": false,
+      "title": "Forzar",
+      "type": "boolean"
+     },
+     "crs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Crs"
+     },
+     "color": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Color"
+     }
+    },
+    "required": [
+     "accion"
+    ],
+    "title": "qgis_proyectoArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: guardar o abrir proyecto",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "proyecto_archivo",
+   "args": {
+    "accion": "accion",
+    "ruta": "ruta",
+    "forzar": "forzar",
+    "crs": "crs",
+    "color": "color"
+   },
+   "fijos": {},
+   "imagen": false
+  },
+  {
+   "name": "qgis_python",
+   "title": "QGIS: código PyQGIS",
+   "description": "Ejecuta código PyQGIS dentro de QGIS (iface, project, processing disponibles; deja un valor en 'resultado').\n    Viene desactivado: el usuario lo activa en el menú del complemento.",
+   "inputSchema": {
+    "properties": {
+     "codigo": {
+      "title": "Codigo",
+      "type": "string"
+     }
+    },
+    "required": [
+     "codigo"
+    ],
+    "title": "qgis_pythonArguments",
+    "type": "object"
+   },
+   "annotations": {
+    "title": "QGIS: código PyQGIS",
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+   },
+   "cmd": "ejecutar_python",
+   "args": {
+    "codigo": "codigo"
+   },
+   "fijos": {},
+   "imagen": false
+  }
+ ]
+}

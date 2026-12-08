@@ -1,5 +1,32 @@
 # Novedades de Chaski GIS by AndeanX
 
+## 0.3.0 (diciembre de 2026)
+
+**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.3.0.zip` de esta página y, en QGIS, entra a
+*Complementos > Administrar e instalar > Instalar a partir de ZIP*.
+
+### Chat dentro de QGIS (nuevo)
+- El botón de Chaski GIS abre un panel de chat al costado del mapa: el pedido, cada herramienta que se ejecuta (con
+  sus argumentos y su resultado), las vistas del mapa y la respuesta, sin salir de QGIS. Funciona en QGIS 3.28 a 4.x.
+- Agentes y modelos que se cambian desde el panel: Google Gemini, Groq, OpenRouter, GitHub Models y Mistral (con
+  opciones gratuitas), Ollama y LM Studio (en tu PC), Claude, OpenAI y DeepSeek por API, cualquier servicio compatible
+  con OpenAI, y los agentes Claude Code, Codex y Gemini CLI con tu propia cuenta.
+- La lista de modelos se pide al proveedor; en OpenRouter aparecen primero los gratuitos con herramientas.
+- Modo ligero para modelos gratuitos: empieza con las herramientas de QGIS y del asesor y activa los demás grupos
+  cuando el pedido los necesita.
+- Reintentos ante límites de uso y servicios saturados; sigue sin imágenes si el modelo no tiene visión; errores
+  explicados (clave, modelo, herramientas, servidor local apagado).
+- Permiso en pantalla antes de herramientas que quitan, reemplazan o ejecutan código; botón para detener.
+- Modo QGIS directo: sin el servidor instalado, el chat trabaja con las 24 herramientas de QGIS.
+- Cada pedido lleva al modelo las capas y el CRS del proyecto abierto.
+
+### Servidor
+- `chaski-gis configurar <programa>`: conecta Chaski GIS con Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor,
+  VS Code, Windsurf o LM Studio sin borrar sus otros servidores (deja una copia `.bak-chaski`).
+- `chaski-gis --http`: servidor MCP por HTTP, solo en esta PC.
+- `chaski-gis herramientas`: herramientas por grupo y lo que ocupan en tokens.
+- `CHASKI_GRUPOS`: publica solo algunos grupos de herramientas, para modelos con poco contexto.
+
 ## 0.2.1 (diciembre de 2026)
 
 **Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.2.1.zip` de esta página y, en QGIS, entra a

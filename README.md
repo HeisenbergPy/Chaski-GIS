@@ -19,18 +19,20 @@
 </p>
 
 <p align="center">
-  <a href="#3-instalación"><b>Instalación</b></a>&emsp;|&emsp;
+  <a href="#3-chat-dentro-de-qgis"><b>Chat en QGIS</b></a>&emsp;|&emsp;
+  <a href="#4-instalación"><b>Instalación</b></a>&emsp;|&emsp;
   <a href="#2-ejemplo-real"><b>Ejemplo</b></a>&emsp;|&emsp;
-  <a href="#4-herramientas"><b>Herramientas</b></a>&emsp;|&emsp;
-  <a href="#6-seguridad"><b>Seguridad</b></a>&emsp;|&emsp;
+  <a href="#5-herramientas"><b>Herramientas</b></a>&emsp;|&emsp;
+  <a href="#7-seguridad"><b>Seguridad</b></a>&emsp;|&emsp;
   <a href="CHANGELOG.md"><b>Novedades</b></a>&emsp;|&emsp;
   <a href="https://andeanx.netlify.app"><b>AndeanX</b></a>
 </p>
 
 ---
 
-**Chaski GIS** conecta a Claude (o a cualquier cliente compatible con el Model Context Protocol) con los programas y
-los datos que usa un profesional SIG. Escribes lo que necesitas en lenguaje natural y Chaski lo ejecuta con
+**Chaski GIS** conecta a Claude, ChatGPT, Gemini y otros modelos de IA (directamente desde un chat dentro de QGIS o
+desde cualquier cliente compatible con el Model Context Protocol) con los programas y los datos que usa un
+profesional SIG. Escribes lo que necesitas en lenguaje natural y Chaski lo ejecuta con
 herramientas reales: descarga capas oficiales recortadas a tu zona, procesa en QGIS o con arcpy, arma el layout y lo
 exporta, sin modificar nunca tus archivos originales.
 
@@ -39,7 +41,9 @@ exporta, sin modificar nunca tus archivos originales.
 > IGN, ANA, SENAMHI, CENEPRED, Copernicus DEM, Sentinel-2, ESA WorldCover and OpenStreetMap. It also works without
 > any GIS open (geoprocessing, format and coordinate conversion, terrain, spectral indices, geological cross-sections
 > that project contacts and faults at depth with apparent dip from field measurements) and
-> acts as an advisor: step-by-step plans for 17 kinds of GIS work, project ideas and cartographic advice. Every result
+> acts as an advisor: step-by-step plans for 17 kinds of GIS work, project ideas and cartographic advice. The QGIS
+> plugin includes its own chat panel that works with free models (Gemini, Groq, OpenRouter, GitHub Models, Mistral,
+> Ollama, LM Studio), paid APIs (Claude, OpenAI, DeepSeek) and agent CLIs (Claude Code, Codex, Gemini CLI). Every result
 > is written to a new file and every download carries a citation note. Built by [Team AndeanX](https://andeanx.netlify.app) in Peru.
 
 # **1. Por qué Chaski GIS**
@@ -58,6 +62,7 @@ los servicios geográficos públicos.
 
 | | |
 |---|---|
+| **Chat dentro de QGIS** | Un panel al costado del mapa para conversar con Gemini, Groq, OpenRouter, GitHub Models, Mistral, Ollama, Claude, OpenAI, Claude Code, Codex o Gemini CLI, con varias opciones gratuitas. |
 | **Te asesora** | Dile qué quieres lograr y arma el paso a paso con fuentes, herramientas y tipo de mapa; propone ideas de proyectos y te ayuda a decidir clases, colores, escala y formatos. |
 | **Sin abrir programas** | Geoprocesos, KML, KMZ, GPX y DXF, coordenadas GMS y UTM, gráficos, pendiente, NDVI, razones de bandas, perfiles y secciones geológicas con buzamientos directamente sobre tus archivos. |
 | **Tres programas, un solo lenguaje** | QGIS 3 y 4 en vivo, ArcGIS Pro (Python 3) y ArcMap 10.x (Python 2.7). Un `.mxd` se envía solo a ArcMap. |
@@ -115,10 +120,66 @@ delgado y entrega PNG, SVG editable y la tabla de contactos. En este ejemplo los
 </p>
 
 Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL` y se piden por su nombre
-(sección [7](#7-configuración)). El ejemplo se puede reproducir con
+(sección [8](#8-configuración)). El ejemplo se puede reproducir con
 [`docs/demo/cordillera_blanca.py`](docs/demo/cordillera_blanca.py).
 
-# **3. Instalación**
+# **3. Chat dentro de QGIS**
+
+---
+El complemento de QGIS trae su propio chat. Al pulsar el botón de Chaski GIS en la barra de herramientas se abre un
+panel al costado del mapa: escribes el pedido, eliges el agente y el modelo, y ves cada herramienta que se ejecuta, las
+vistas del mapa y la respuesta, sin salir de QGIS.
+
+<p align="center">
+  <img src="recursos/chat-qgis.png" alt="Panel de chat de Chaski GIS dentro de QGIS 4.2" width="380"><br>
+  <sub>Claude Code (modelo haiku) trabajando dentro de QGIS 4.2 con las herramientas de Chaski GIS.</sub>
+</p>
+
+**Agentes y modelos.** Se cambian desde el mismo panel; la lista de modelos se pide al proveedor con el botón de
+actualizar, así que los modelos nuevos aparecen sin esperar una versión de Chaski GIS.
+
+| Opción | Costo | Qué necesitas |
+|---|---|---|
+| Google Gemini | Gratis, con límite diario | Clave de [Google AI Studio](https://aistudio.google.com/apikey) |
+| Groq | Gratis, con límite por minuto | Clave de [console.groq.com](https://console.groq.com/keys) |
+| OpenRouter | Gratis con los modelos `:free` | Clave de [openrouter.ai](https://openrouter.ai/keys) |
+| GitHub Models | Gratis con tu cuenta de GitHub | Token con el permiso *models* |
+| Mistral | Plan gratuito *Experiment* | Clave de [console.mistral.ai](https://console.mistral.ai/api-keys) |
+| Gemini CLI | Gratis con tu cuenta de Google | Node.js y `npm i -g @google/gemini-cli` |
+| Ollama o LM Studio | Gratis, en tu PC y sin internet | Una PC con memoria suficiente para el modelo |
+| Claude Code | Incluido en tu plan de Claude | [Claude Code](https://claude.com/claude-code) instalado |
+| Codex | Según tu plan de ChatGPT | [Codex](https://developers.openai.com/codex) instalado |
+| Claude, OpenAI o DeepSeek por API | Pago por uso | Clave de la API |
+
+Los planes web de ChatGPT y Claude (gratis o de pago) no incluyen acceso por API. Para empezar sin pagar, la opción
+más simple es Gemini con una clave de Google AI Studio.
+
+**Pensado para modelos gratuitos.** En el modo ligero, el chat empieza solo con las herramientas de QGIS y del asesor
+(unos 4 000 tokens en lugar de unos 11 000) y el agente activa los grupos web, datos, ráster o ArcGIS cuando el pedido
+los necesita. Ante un límite de uso (429) o un servicio saturado reintenta solo, respetando el tiempo que indica el
+proveedor; si el modelo no acepta imágenes, sigue sin las capturas del mapa; y recorta los resultados viejos del
+historial para no agotar el contexto. Los errores se explican en el panel: clave inválida, modelo inexistente, modelo
+sin herramientas o servidor local apagado.
+
+**Control.** Antes de una herramienta que quita o reemplaza algo, o que ejecuta código, el chat pide permiso en el
+mismo panel (se puede ajustar). El botón *Detener* corta el trabajo en cualquier momento y cada herramienta se puede
+desplegar para ver sus argumentos y su resultado. Las claves se guardan en el perfil de QGIS de tu equipo (o en
+variables de entorno como `GEMINI_API_KEY`) y solo se envían al proveedor correspondiente.
+
+**Con o sin el servidor.** Si el servidor de Chaski GIS está instalado (o si hay `uv` para descargarlo), el chat usa
+las 78 herramientas. Si no, trabaja en modo *QGIS directo* con las 24 herramientas de QGIS, sin instalar nada más.
+
+**Conectar otros programas.** Para usar Chaski GIS en Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor, VS Code,
+Windsurf o LM Studio, basta un comando (o la pestaña *Usar en otros programas* de los ajustes del chat). Agrega Chaski
+GIS a la configuración de cada programa sin borrar los demás servidores y guarda una copia `.bak-chaski` del archivo:
+
+```bash
+chaski-gis configurar lista              # qué programas hay en esta PC
+chaski-gis configurar claude-desktop     # o codex, gemini, cursor, vscode, windsurf, lmstudio, todos
+chaski-gis --http --puerto 8765          # para clientes que se conectan por HTTP (solo en esta PC)
+```
+
+# **4. Instalación**
 
 ---
 <p align="center">
@@ -134,7 +195,7 @@ Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL
 |---|---|---|
 | Windows | 10 u 11 | Todo (ArcGIS solo existe en Windows) |
 | [uv](https://docs.astral.sh/uv/) | 0.5 o superior | Instalar y ejecutar el servidor (`winget install astral-sh.uv`) |
-| Cliente MCP | Claude Code, Claude Desktop u otro | Conversar con Chaski |
+| Agente de IA | El chat de QGIS (incluido), Claude Code, Claude Desktop u otro cliente MCP | Conversar con Chaski |
 | QGIS | 3.28 a 4.x | Herramientas `qgis_*` |
 | ArcGIS Pro o ArcMap | 3.x o 10.x, con licencia | Herramientas `arcgis_*` |
 
@@ -149,7 +210,9 @@ claude mcp add chaski-gis -s user -- uvx --from git+https://github.com/Heisenber
 <details>
 <summary>Claude Desktop y otros clientes</summary>
 
-Agrega esto a `claude_desktop_config.json` (o al archivo de configuración de tu cliente) y reinicia la aplicación:
+Ejecuta `uvx --from git+https://github.com/HeisenbergPy/Chaski-GIS chaski-gis configurar claude-desktop` (o `codex`,
+`gemini`, `cursor`, `vscode`, `windsurf`, `lmstudio`) y reinicia la aplicación. También puedes agregarlo a mano en
+`claude_desktop_config.json` (o en el archivo de configuración de tu cliente):
 
 ```json
 {
@@ -166,8 +229,9 @@ Agrega esto a `claude_desktop_config.json` (o al archivo de configuración de tu
 
 **Paso 2. Complemento de QGIS.** Descarga el archivo `chaski_gis_qgis_v*.zip` de la última versión en
 [Releases](https://github.com/HeisenbergPy/Chaski-GIS/releases) e instálalo en *Complementos > Administrar e instalar
-complementos > Instalar a partir de ZIP*. Pulsa el botón de Chaski GIS en la barra de herramientas para conectar; en su
-menú puedes activar *Conectar al abrir QGIS*.
+complementos > Instalar a partir de ZIP*. El botón de Chaski GIS en la barra de herramientas abre el chat (sección
+[3](#3-chat-dentro-de-qgis)). Para que un agente externo, como Claude Desktop, trabaje en QGIS, usa *Complementos >
+Chaski GIS > Conectar con agentes externos*; en el mismo menú puedes activar *Conectar al abrir QGIS*.
 
 **Paso 3. ArcGIS Pro y ArcMap.** No requieren configuración: Chaski localiza `propy.bat` de ArcGIS Pro y el Python de
 ArcMap en `C:\Python27\ArcGIS10.x`. Para rutas distintas, usa `CHASKI_ARCGIS_PYTHON` o `CHASKI_ARCMAP_PYTHON`.
@@ -197,7 +261,7 @@ El complemento también puede copiarse desde [`qgis_plugin/chaski_gis`](qgis_plu
 
 </details>
 
-# **4. Herramientas**
+# **5. Herramientas**
 
 ---
 78 herramientas en siete grupos. Cada una declara si solo lee, si crea archivos nuevos o si puede modificar algo, para
@@ -281,7 +345,7 @@ que el cliente pida confirmación solo cuando corresponde.
 trabajos más frecuentes. Los recursos `chaski://fuentes` (catálogo) y `chaski://guia` (convenciones de zona y UTM)
 le dan contexto sin gastar llamadas.
 
-# **5. Fuentes de datos**
+# **6. Fuentes de datos**
 
 ---
 | Fuente | Contenido | Acceso | Licencia |
@@ -301,7 +365,7 @@ le dan contexto sin gastar llamadas.
 El catálogo vive en [`src/chaski_gis/catalogo/fuentes.yaml`](src/chaski_gis/catalogo/fuentes.yaml). Un flujo de
 GitHub Actions comprueba cada semana que los servicios sigan respondiendo.
 
-# **6. Seguridad**
+# **7. Seguridad**
 
 ---
 - **Sin sobrescritura.** Cada resultado se guarda en un archivo nuevo (`_unido`, `_actualizado`, `_1`) y los cambios
@@ -312,12 +376,14 @@ GitHub Actions comprueba cada semana que los servicios sigan respondiendo.
 - **Carpetas permitidas.** Con `CHASKI_CARPETAS`, Chaski solo lee y escribe dentro de las carpetas indicadas.
 - **Código libre desactivado.** `qgis_python` y `arcgis_python` se habilitan a mano desde el menú del complemento o con
   `CHASKI_PERMITIR_PYTHON=1`.
+- **Chat con permisos.** El chat pide confirmación antes de herramientas que quitan, reemplazan o ejecutan código, y
+  las claves de los proveedores se guardan solo en el perfil de QGIS de tu equipo.
 - **Sin telemetría.** Nada se envía a servidores propios. El registro de órdenes queda en tu equipo
   (`~/.chaski_gis/chaski_gis.log`).
 
 Para reportar una vulnerabilidad, consulta [`SECURITY.md`](SECURITY.md).
 
-# **7. Configuración**
+# **8. Configuración**
 
 ---
 | Variable | Uso |
@@ -326,6 +392,7 @@ Para reportar una vulnerabilidad, consulta [`SECURITY.md`](SECURITY.md).
 | `CHASKI_CARPETAS` | Carpetas permitidas, separadas por `;` (sin definir: sin restricción) |
 | `CHASKI_PERFIL` | Carpeta del perfil de estilo privado: plantillas `.qpt` y `.pagx`, estilos `.qml` y `.lyrx` |
 | `CHASKI_PERMITIR_PYTHON` | `1` para permitir código arcpy libre |
+| `CHASKI_GRUPOS` | Publica solo algunos grupos de herramientas (p. ej. `qgis,web`), para modelos con poco contexto |
 | `CHASKI_ARCGIS_INACTIVO` | Minutos sin uso antes de liberar la licencia de ArcGIS (por defecto 15) |
 | `CHASKI_ARCGIS_PYTHON` | Ruta a `propy.bat` si ArcGIS Pro está en otra ubicación |
 | `CHASKI_ARCMAP_PYTHON` | Ruta al `python.exe` de ArcMap si no está en `C:\Python27` |
@@ -338,7 +405,7 @@ plantilla `.qpt`, los elementos con id `titulo`, `subtitulo`, `autor`, `fuente` 
 automáticamente; la leyenda muestra solo las capas pedidas y la escala y la grilla se ajustan a la zona. La plantilla
 se puede pedir por su nombre (`plantilla="mi_a4_vertical"`) y `estilo_perfil` lista las que tienes.
 
-# **8. Arquitectura y pruebas**
+# **9. Arquitectura y pruebas**
 
 ---
 ```
@@ -350,13 +417,19 @@ src/chaski_gis/          Servidor MCP
   puentes.py             Canal con QGIS y trabajadores arcpy persistentes
   arcgis_trabajador.py   Se ejecuta dentro de ArcGIS Pro (Python 3) o ArcMap (Python 2.7)
   seguridad.py           Rutas libres, descargas y extracción segura
+  clientes.py            chaski-gis configurar: conexión con Claude Desktop, Codex, Gemini CLI, Cursor y otros
 qgis_plugin/chaski_gis/  Complemento de QGIS (GPL v2+)
+  panel.py               Panel de chat y ajustes (Qt5 y Qt6)
+  chat/                  Agente, proveedores de IA, cliente MCP, agentes de terminal y catálogo de QGIS directo
+scripts/                 Generador del catálogo de QGIS directo
 pruebas/                 Pruebas automáticas y arnés de QGIS sin interfaz
 docs/                    Hoja de ruta y ejemplo de la Cordillera Blanca
 ```
 
 Las pruebas automáticas cubren datos locales, seguridad, servicios web, el registro de herramientas, una sesión
-completa por el protocolo MCP y el trabajador arcpy (con un arcpy simulado, para que corran en cualquier equipo).
+completa por el protocolo MCP, el trabajador arcpy (con un arcpy simulado, para que corran en cualquier equipo) y el
+chat: proveedores simulados con el formato de OpenAI y de Anthropic contra el servidor real, reintentos, permisos,
+modo ligero, modelos sin visión y la configuración de clientes.
 GitHub Actions revisa el estilo con ruff y ejecuta las pruebas en cada cambio.
 
 ```bash
@@ -371,10 +444,16 @@ set CHASKI_CONEXION=%TEMP%\chaski_prueba
 .venv/Scripts/python pruebas/probar_qgis.py <carpeta_datos> <carpeta_salida>
 ```
 
-Versión 0.1, probada en Windows 11 con QGIS 3.44 y 4.2, ArcGIS Pro 3.6 y ArcMap 10.8. Lo que viene está en la
+El panel de chat se prueba dentro de QGIS con un proveedor simulado y el canal local real:
+
+```bash
+"C:\Program Files\QGIS 3.44\bin\python-qgis-ltr.bat" pruebas/probar_panel.py <carpeta_salida>
+```
+
+Probado en Windows 11 con QGIS 3.44 y 4.2, ArcGIS Pro 3.6 y ArcMap 10.8. Lo que viene está en la
 [hoja de ruta](docs/HOJA_DE_RUTA.md).
 
-# **9. Contribuir y citar**
+# **10. Contribuir y citar**
 
 ---
 Las contribuciones son bienvenidas: nuevas fuentes de datos, herramientas y correcciones. Revisa
@@ -384,7 +463,7 @@ Las contribuciones son bienvenidas: nuevas fuentes de datos, herramientas y corr
 Si Chaski GIS te sirvió en una tesis, un informe o una publicación, puedes citarlo con el botón *Cite this repository*
 de GitHub (archivo [`CITATION.cff`](CITATION.cff)).
 
-# **10. Licencia**
+# **11. Licencia**
 
 ---
 **Chaski GIS by AndeanX**, creado por Team AndeanX. Copyright 2026 Team AndeanX.

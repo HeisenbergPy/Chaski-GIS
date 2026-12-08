@@ -113,13 +113,28 @@ def _resumen(argumentos: dict) -> str:
     return ", ".join(partes)
 
 
+GRUPOS = ("chaski", "qgis", "arcgis", "datos", "raster", "web", "estilo")
+
+
+def grupos_activos() -> set[str]:
+    """CHASKI_GRUPOS='qgis,web' publica solo esos grupos (el asesor chaski_* va siempre). Sirve para modelos con
+    poco contexto o clientes que solo usan una parte. Sin la variable se publican todas las herramientas."""
+    v = os.environ.get("CHASKI_GRUPOS", "").strip().lower()
+    if not v or v in ("todos", "todas", "all"):
+        return set(GRUPOS)
+    return {g.strip() for g in v.replace(";", ",").split(",") if g.strip()} | {"chaski"}
+
+
 def registrador(mcp):
     """Devuelve el decorador @herramienta(titulo, tipo) para registrar funciones en el servidor MCP."""
+    activos = grupos_activos()
 
     def herramienta(titulo: str, tipo: str):
         anot = TIPOS[tipo].model_copy(update={"title": titulo})
 
         def decorar(fn):
+            if fn.__name__.split("_", 1)[0] not in activos:
+                return fn  # grupo no publicado: la función sigue existiendo para uso interno
             @functools.wraps(fn)
             def envoltura(*args, **kwargs):
                 t0 = time.perf_counter()

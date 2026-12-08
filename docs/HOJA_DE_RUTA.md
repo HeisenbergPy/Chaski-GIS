@@ -19,9 +19,21 @@
 - ArcGIS Pro arma proyectos completos con plantilla .pagx; QGIS con mapas de ubicación y detalle en el layout.
 - Perfil de estilo privado con plantillas A3 para QGIS y ArcGIS Pro.
 
+## Hecho (v0.3, diciembre de 2026)
+- Chat dentro de QGIS (Qt5 y Qt6): Gemini, Groq, OpenRouter, GitHub Models, Mistral, Ollama, LM Studio, Claude,
+  OpenAI, DeepSeek, cualquier servicio compatible con OpenAI y los agentes Claude Code, Codex y Gemini CLI.
+- Modo ligero para modelos gratuitos, reintentos ante límites de uso, permisos en pantalla y modo QGIS directo sin
+  servidor.
+- chaski-gis configurar (Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf, LM Studio),
+  transporte HTTP local y filtro de grupos de herramientas (CHASKI_GRUPOS).
+
 ## Siguiente
+- Chat: respuestas en vivo (streaming), adjuntar imágenes y archivos desde el panel, historial de conversaciones.
+- Puntos de restauración del proyecto de QGIS antes de cada cambio del agente.
+- Varias instancias de QGIS abiertas a la vez.
 - Cuencas sin programas abiertos (relleno de depresiones, dirección y acumulación de flujo).
 - Interpolación (IDW y kriging) sin programas abiertos.
 - ArcGIS Pro: complemento .NET para controlar el mapa abierto.
 - Más fuentes: CHIRPS y GPM por API, Landsat firmado, Sentinel-1, MapBiomas Perú y más servicios de GEOCATMIN.
 - Instalador de un clic, publicación en el repositorio oficial de complementos de QGIS y en PyPI.
+- Probar Gemini CLI en Windows (el adaptador sigue el formato documentado, pero aún no se probó en una PC real).

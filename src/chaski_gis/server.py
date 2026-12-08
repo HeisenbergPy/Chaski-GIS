@@ -1209,14 +1209,40 @@ def receta_perfil(zona: str, puntos: str = "") -> str:
 
 
 def main():
-    """chaski-gis              inicia el servidor MCP (así lo llama Claude)
-    chaski-gis --version    muestra la versión
-    chaski-gis diagnostico  revisa la instalación desde la terminal"""
+    """chaski-gis                         inicia el servidor MCP por stdio (así lo llaman Claude, Codex, Gemini...)
+    chaski-gis --http [--puerto 8765]  servidor MCP por HTTP, solo en esta PC (clientes que no usan stdio)
+    chaski-gis configurar <agente>     conecta Chaski GIS con Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor,
+                                       VS Code, Windsurf o LM Studio (chaski-gis configurar lista: ver opciones)
+    chaski-gis herramientas            herramientas por grupo y lo que ocupan en tokens
+    chaski-gis --version               muestra la versión
+    chaski-gis diagnostico             revisa la instalación desde la terminal
+
+    Variable CHASKI_GRUPOS (p. ej. qgis,web): publica solo esos grupos, útil con modelos de poco contexto."""
     import sys
 
     args = sys.argv[1:]
     if args and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # tildes bien en cualquier consola
+    if args and args[0] in ("configurar", "configure"):
+        from . import clientes
+
+        sys.exit(clientes.main(args[1:]))
+    if args and args[0] in ("herramientas", "tools"):
+        import asyncio
+        import json
+
+        grupos: dict[str, list] = {}
+        for t in asyncio.run(mcp.list_tools()):
+            tam = len(json.dumps({"n": t.name, "d": t.description, "p": t.inputSchema}, ensure_ascii=False)) // 3
+            grupos.setdefault(t.name.split("_", 1)[0], []).append((t.name, tam))
+        for g, lista in grupos.items():
+            print(f"{g:8} {len(lista):3} herramientas  ~{sum(x[1] for x in lista):6} tokens  {', '.join(x[0] for x in lista)}")
+        return
+    if "--http" in args:
+        mcp.settings.host = "127.0.0.1"  # solo esta PC: el servidor puede tocar tus archivos y programas
+        mcp.settings.port = int(args[args.index("--puerto") + 1]) if "--puerto" in args else 8765
+        mcp.run(transport="streamable-http")
+        return
     if args and args[0] in ("--version", "-V", "version"):
         print(f"{CREDITO} {__version__}")
         return
