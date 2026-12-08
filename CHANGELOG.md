@@ -1,5 +1,35 @@
 # Novedades de Chaski GIS by AndeanX
 
+## 0.3.1 (diciembre de 2026)
+
+**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.3.1.zip` de esta página y, en QGIS, entra a
+*Complementos > Administrar e instalar > Instalar a partir de ZIP*.
+
+### Secciones geológicas
+- El subsuelo se arma con la columna estratigráfica: orden por edad (o `columna`, de la más joven a la más antigua) y
+  espesores de la capa (`GROSOR_M`/`GROSOR_I` de INGEMMET) o de `espesores`. Las capas siguen el campo de buzamientos
+  suavizado, así aparecen en profundidad las unidades que no afloran en la línea; los intrusivos bajan como cuerpos.
+- Lámina al estilo de los boletines de INGEMMET y de la norma FGDC-STD-013-2006: colores oficiales, tramas por
+  litología, leyenda ordenada por edad con el nombre de cada unidad, fallas con su cinemática (inversa, normal,
+  dextral, sinestral) y su buzamiento supuesto según la vergencia, ejes de pliegues, ríos y poblados que cruza,
+  ejes de cota a ambos lados, escala gráfica, rumbo, exageración vertical y fuente al pie.
+- Lee tal cual las capas de GEOCATMIN: buzamientos con dirección en texto (NE, SO...), dominios de fallas y pliegues,
+  y nombres vacíos `<Null>`.
+- Nuevos parámetros de `raster_seccion_geologica`: `pliegues`, `lugares`, `campo_litologia`, `campo_nombre`, `fuente`,
+  `columna` y `espesores`.
+
+### Mapas
+- Layout por defecto nuevo: marco y coordenadas UTM en azul a los cuatro lados, rosa de los vientos, escala gráfica en
+  kilómetros y escala numérica redondeada, mapa de ubicación con el departamento resaltado, cintas de UBICACIÓN y
+  SIMBOLOGÍA y membrete con autor, sistema y fuente.
+- `web_descargar_arcgis` guarda los colores del servicio en la columna `COLOR_OFICIAL` (también los de rellenos con
+  trama) y `qgis_estilo` categorizado los usa solos: la geología 50k sale con la simbología oficial de INGEMMET.
+
+### Otros
+- Nuevo ejemplo reproducible: [`docs/demo/cajamarca.py`](docs/demo/cajamarca.py) (mapa A3 y sección A-A').
+- El chat avisa en español, una sola vez, cuando un agente llega al límite de uso de su plan.
+- Imágenes del README rehechas y diagrama de arquitectura generado desde el servidor (`scripts/diagramas.py`).
+
 ## 0.3.0 (diciembre de 2026)
 
 **Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.3.0.zip` de esta página y, en QGIS, entra a

@@ -474,13 +474,26 @@ def raster_seccion_geologica(
     titulo: str | None = None,
     salida: str | None = None,
     cobertura: list[str] | None = None,
+    pliegues: str | None = None,
+    lugares: list[str] | None = None,
+    campo_litologia: str | None = None,
+    campo_nombre: str | None = None,
+    fuente: str | None = None,
+    columna: list[str] | None = None,
+    espesores: dict[str, float] | None = None,
 ) -> dict:
     """Sección geológica interpretativa entre A y A' (puntos en crs): topografía, unidades que corta, contactos y
     fallas proyectados en profundidad con el BUZAMIENTO APARENTE. Los buzamientos salen de tus medidas (estructuras:
     capa de puntos con buzamiento y dirección de buzamiento, o rumbo con la regla de la mano derecha, dentro de
     ancho_banda metros de la línea) o de buzamientos = {'unidad': [buzamiento, dirección]}. Sin dato, el contacto va
     vertical y punteado. Los depósitos cuaternarios (o los de 'cobertura') van como manto delgado. exageracion = 1 para no
-    deformar los buzamientos. Sale PNG, SVG editable y CSV de contactos."""
+    deformar los buzamientos. Sale PNG, SVG editable y CSV de contactos.
+    Lámina como las de los boletines: colores oficiales (COLOR_OFICIAL de GEOCATMIN), tramas por litología
+    (campo_litologia), leyenda por edad con nombres (campo_nombre), fallas con su cinemática, ejes de pliegues
+    (pliegues: capa de ejes), ríos y poblados que cruza (lugares: capas con nombre) y fuente al pie.
+    Con buzamientos, el subsuelo se arma con la columna estratigráfica: orden por edad (o columna = [de la más joven a
+    la más antigua]) y espesores de la capa (o espesores = {'unidad': m}); así aparecen las unidades que no afloran.
+    Con GEOCATMIN, el campo de buzamientos sirve tal cual (la dirección puede venir como NE, SO...)."""
     return seccion.seccion(
         dem,
         puntos,
@@ -499,7 +512,14 @@ def raster_seccion_geologica(
         colores,
         titulo,
         salida,
-        cobertura=cobertura,
+        cobertura,
+        pliegues=pliegues,
+        lugares=lugares,
+        campo_litologia=campo_litologia,
+        campo_nombre=campo_nombre,
+        fuente=fuente,
+        columna=columna,
+        espesores=espesores,
     )
 
 

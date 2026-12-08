@@ -324,3 +324,45 @@ def test_seccion_geologica_con_medidas_y_falla(dem_plano, capas, tmp_path):
     )
     assert pd.read_csv(con_unidad["csv"]).loc[0, "baja_hacia"] == "A"
     assert seccion.familia("KP-to/gd") == "intrusivo" and seccion.familia("Ki-sa") == "K" and seccion.es_cobertura("Qh-al")
+
+
+def test_seccion_columna_estratigrafica_y_convenciones(dem_plano, tmp_path):
+    from shapely.geometry import LineString
+
+    from chaski_gis import seccion
+
+    assert seccion.direccion_grados("NE") == 45 and seccion.direccion_grados("SO") == 225 and seccion.direccion_grados(300) == 300
+    assert seccion.trama("Caliza") == "+" and seccion.trama("Arenisca cuarzosa") == ".." and seccion.trama("Granodiorita") == "x"
+    campos = ("TIPO", "CINEMATICA")
+    assert seccion.tipo_falla({"TIPO": 1101, "CINEMATICA": None}, campos)[0] == "inversa"
+    assert seccion.tipo_falla({"TIPO": 1125, "CINEMATICA": "Nx"}, campos)[0] == "normal"
+    assert seccion.tipo_pliegue({"TIPO": 1225}, ["TIPO"]) == "Sinclinal"
+    # dos unidades en superficie; con la columna, la más antigua (que no aflora) aparece en profundidad
+    geo = gpd.GeoDataFrame(
+        {"UNIDAD": ["Ki-jo", "Ki-vi"], "COLOR_OFICIAL": ["#9aff6d", "#3dc400"], "LITO1": ["Caliza", "Arenisca"]},
+        geometry=[box(300000, 8600000, 300300, 8600500), box(300300, 8600000, 300600, 8600500)],
+        crs=UTM,
+    )
+    gp = tmp_path / "geo.gpkg"
+    geo.to_file(gp, driver="GPKG")
+    est = gpd.GeoDataFrame({"buz": [20.0], "dir_buz": ["E"]}, geometry=[Point(300290, 8600260)], crs=UTM)
+    ep = tmp_path / "est.gpkg"
+    est.to_file(ep, driver="GPKG")
+    pl = gpd.GeoDataFrame({"TIPO": [1201]}, geometry=[LineString([(300150, 8600000), (300150, 8600500)])], crs=UTM)
+    pp = tmp_path / "pl.gpkg"
+    pl.to_file(pp, driver="GPKG")
+    r = seccion.seccion(
+        str(dem_plano),
+        [[300010, 8600250], [300590, 8600250]],
+        str(gp),
+        "UNIDAD",
+        crs=UTM,
+        estructuras=str(ep),
+        pliegues=str(pp),
+        columna=["Ki-jo", "Ki-vi", "Ki-mas-antigua"],
+        espesores={"Ki-jo": 50, "Ki-vi": 50},
+        salida=str(tmp_path / "sec"),
+    )
+    assert [c["unidad"] for c in r["columna_usada"]] == ["Ki-jo", "Ki-vi"]
+    assert r["pliegues_cortados"][0]["tipo"] == "Anticlinal" and r["medidas_usadas"] == 1
+    assert (tmp_path / "sec.png").exists()

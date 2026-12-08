@@ -180,12 +180,12 @@ chaski-gis --http --puerto 8765          # para clientes que se conectan por HTT
 # **4. Ejemplos**
 
 ---
-Un mapa geológico de la Cordillera Blanca, pedido por pedido, como se lo pedirías a un colega. Cada frase activó
-herramientas de Chaski en QGIS, con datos reales de INGEMMET, Copernicus y OpenStreetMap; los tiempos son los
-medidos.
+Un mapa geológico y su sección A-A' al este de Cajamarca, con cuatro pedidos como se los harías a un colega. La
+geología 50k llega de GEOCATMIN con los colores oficiales de INGEMMET y el layout sale con el diseño por defecto de
+Chaski: marco y coordenadas UTM en azul, rosa de los vientos, escala redondeada, mapa de ubicación y membrete.
 
 <p align="center">
-  <img src="recursos/demo.jpg" alt="El mapa de la Cordillera Blanca armándose pedido por pedido" width="900">
+  <img src="recursos/demo.jpg" alt="Mapa geológico A3 y sección A-A' al este de Cajamarca hechos con Chaski GIS" width="900">
 </p>
 
 **Con tu estilo.** Al final basta un pedido más: *ármalo con mi estilo*. Chaski toma la plantilla de tu perfil
@@ -214,18 +214,17 @@ mapa de ubicación y detalle satelital. A la izquierda lo exporta QGIS; a la der
   <img src="recursos/canete-qgis-pro.jpg" alt="El mismo mapa A3 exportado por QGIS y por ArcGIS Pro" width="900">
 </p>
 
-**Secciones geológicas de un punto a otro.** Pídele *hazme una sección geológica de A a B* y Chaski baja el relieve
-y la geología, corta las unidades, proyecta cada contacto en profundidad con el buzamiento aparente de tus medidas de
-campo (o del que le indiques por unidad), marca las fallas que cruza, deja los depósitos cuaternarios como un manto
-delgado y entrega PNG, SVG editable y la tabla de contactos. En este ejemplo los buzamientos son ilustrativos.
-
-<p align="center">
-  <img src="recursos/seccion-geologica.jpg" alt="Sección geológica A-A' en Cañete generada por Chaski GIS" width="900">
-</p>
+**Secciones geológicas como las de un boletín.** Pídele *hazme una sección geológica de A a A'* y Chaski corta el
+relieve y las unidades, y arma el subsuelo con la columna estratigráfica: ordena las unidades por edad, toma los
+espesores de la capa de INGEMMET y los pliega según los buzamientos medidos, así aparecen en profundidad las unidades
+que no afloran en la línea. Usa los colores oficiales y tramas por litología, marca las fallas con su cinemática y
+los ejes de pliegues, rotula ríos y poblados, y entrega PNG, SVG editable y la tabla de contactos. La simbología sigue
+la norma FGDC-STD-013-2006 y la presentación de los boletines de INGEMMET. Es una sección interpretativa: la geometría
+en profundidad depende de las medidas y de los espesores, y conviene revisarla con criterio geológico.
 
 Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL` y se piden por su nombre
-(sección [9](#9-configuración)). El ejemplo se puede reproducir con
-[`docs/demo/cordillera_blanca.py`](docs/demo/cordillera_blanca.py).
+(sección [9](#9-configuración)). Los ejemplos se reproducen con
+[`docs/demo/cajamarca.py`](docs/demo/cajamarca.py) y [`docs/demo/cordillera_blanca.py`](docs/demo/cordillera_blanca.py).
 
 # **5. Instalación**
 

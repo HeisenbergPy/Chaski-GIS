@@ -1,6 +1,6 @@
 [project]
 name = "chaski-gis"
-version = "0.3.0"
+version = "0.3.1"
 description = "Chaski GIS by AndeanX: conecta Claude (MCP) con QGIS, ArcGIS Pro, ArcMap, tus datos locales y datos geográficos de la web."
 readme = "README.md"
 license = "Apache-2.0"

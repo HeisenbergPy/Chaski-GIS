@@ -3,7 +3,9 @@ y descargas seguras. Todo recortado a tu zona y guardado en formatos de trabajo 
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import io
 import json
 import math
 import time
@@ -298,6 +300,7 @@ def descargar_arcgis(
         for i in range(0, len(todos), min(lote, 1000)):
             feats += [_esri_a_geojson(f, info.get("geometryType")) for f in pedir(todos[i : i + min(lote, 1000)])]
     gdf = gpd.GeoDataFrame.from_features(feats, crs="EPSG:4326")
+    oficiales = _colores_oficiales(info, gdf)
     from .locales import guardar
 
     destino = salida or str(_carpeta(carpeta) / f"{_nombre_archivo(info.get('name', 'capa'))}.shp")
@@ -308,7 +311,48 @@ def descargar_arcgis(
         url_capa,
         {"Filtro": donde, "Zona (oeste, sur, este, norte)": bbox, "Elementos": len(gdf)},
     )
-    return {**g, "elementos": len(gdf), "campo_id": oid, "crs": "EPSG:4326"}
+    r = {**g, "elementos": len(gdf), "campo_id": oid, "crs": "EPSG:4326"}
+    if oficiales:
+        r["colores_oficiales"] = (
+            f"Columna COLOR_OFICIAL con el color de relleno del servicio, según {oficiales} "
+            "(úsala en qgis_estilo o en la sección geológica)"
+        )
+    return r
+
+
+def _color_de_trama(datos_b64: str) -> str:
+    """Color más frecuente (el fondo) de la imagen de un relleno con trama de ArcGIS."""
+    import base64
+    from collections import Counter
+
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(base64.b64decode(datos_b64))).convert("RGBA")
+    px = [p[:3] for p in im.getdata() if p[3] > 200]
+    r, g, b = Counter(px).most_common(1)[0][0]
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+def _colores_oficiales(info: dict, gdf) -> str | None:
+    """Si el servicio pinta la capa por valores únicos de un campo, copia ese color de relleno a COLOR_OFICIAL.
+    Así la simbología oficial (por ejemplo la de GEOCATMIN) viaja con los datos."""
+    r = (info.get("drawingInfo") or {}).get("renderer") or {}
+    campo = r.get("field1")
+    if r.get("type") != "uniqueValue" or not campo or r.get("field2") or campo not in gdf.columns:
+        return None
+    tabla = {}
+    for u in r.get("uniqueValueInfos") or []:
+        sim = u.get("symbol") or {}
+        c = sim.get("color")
+        if c and len(c) >= 3:
+            tabla[str(u.get("value"))] = "#{:02x}{:02x}{:02x}".format(*[int(v) for v in c[:3]])
+        elif sim.get("imageData"):  # relleno con trama: el color de fondo de la imagen
+            with contextlib.suppress(Exception):
+                tabla[str(u.get("value"))] = _color_de_trama(sim["imageData"])
+    if not tabla:
+        return None
+    gdf["COLOR_OFICIAL"] = [tabla.get(str(v).split(".")[0] if isinstance(v, float) else str(v)) for v in gdf[campo]]
+    return campo if gdf["COLOR_OFICIAL"].notna().any() else None
 
 
 # ------------------------------------------------------------------------------------------------- WMS/WFS

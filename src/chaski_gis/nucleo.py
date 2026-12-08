@@ -135,6 +135,7 @@ def registrador(mcp):
         def decorar(fn):
             if fn.__name__.split("_", 1)[0] not in activos:
                 return fn  # grupo no publicado: la función sigue existiendo para uso interno
+
             @functools.wraps(fn)
             def envoltura(*args, **kwargs):
                 t0 = time.perf_counter()

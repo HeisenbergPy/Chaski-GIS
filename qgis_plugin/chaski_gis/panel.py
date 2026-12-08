@@ -983,4 +983,3 @@ class DialogoAjustes(QDialog):
         guardar("imagenes", self.k_img.isChecked())
         guardar("contexto", self.k_ctx.isChecked())
         self.accept()
-

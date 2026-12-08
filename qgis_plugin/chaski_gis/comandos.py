@@ -21,6 +21,7 @@ from qgis.core import (
     QgsExpressionContextUtils,
     QgsFeatureRequest,
     QgsField,
+    QgsGeometry,
     QgsGraduatedSymbolRenderer,
     QgsHillshadeRenderer,
     QgsLayoutExporter,
@@ -53,11 +54,11 @@ from qgis.core import (
     QgsVectorLayerSimpleLabeling,
     QgsWkbTypes,
 )
-from qgis.PyQt.QtCore import QSettings, QSize, QTimer
+from qgis.PyQt.QtCore import QSettings, QSize, QSizeF, Qt, QTimer
 from qgis.PyQt.QtGui import QColor, QFont
 from qgis.PyQt.QtXml import QDomDocument
 
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 TIPOS_CAPA = {"source", "vector", "raster", "layer", "multilayer", "mesh", "pointcloud", "vectortile"}
 EXT_RASTER = {".tif", ".tiff", ".img", ".vrt", ".asc", ".jp2", ".nc", ".hdf", ".dem", ".bil", ".hgt", ".grd", ".sid", ".ecw"}
 DRIVERS = {
@@ -724,6 +725,22 @@ def _formato_rampa(fcn, rango):
         pass  # QGIS anterior a 3.18: se queda el formato por defecto
 
 
+def _colores_de_campo(capa, campo):
+    """{valor: color} desde la columna COLOR_OFICIAL de la capa (vacío si no existe)."""
+    i = next((k for k, f in enumerate(capa.fields()) if f.name().lower() == "color_oficial"), -1)
+    if i < 0:
+        return {}
+    j = capa.fields().indexOf(campo)
+    out = {}
+    req = QgsFeatureRequest().setFlags(_enum("Qgis.FeatureRequestFlag.NoGeometry", "QgsFeatureRequest.NoGeometry"))
+    req.setSubsetOfAttributes([i, j])
+    for f in capa.getFeatures(req):
+        v, c = _val(f[j]), f[i]
+        if v is not None and c and str(v) not in out and QColor(str(c)).isValid():
+            out[str(v)] = str(c)
+    return out
+
+
 def estilo(
     capa,
     tipo="simple",
@@ -765,9 +782,10 @@ def estilo(
             if len(vals) > 400:
                 raise ValueError(f"'{campo}' tiene {len(vals)} valores distintos; usa graduado o agrupa antes")
             r = _rampa(rampa, invertir)
+            oficial = _colores_de_campo(l, campo)  # COLOR_OFICIAL (GEOCATMIN y otros servicios) si la capa lo trae
             cats = []
             for k, v in enumerate(vals):
-                c = (colores or {}).get(str(_val(v))) or r.color(k / max(1, len(vals) - 1)).name()
+                c = (colores or {}).get(str(_val(v))) or oficial.get(str(_val(v))) or r.color(k / max(1, len(vals) - 1)).name()
                 cats.append(QgsRendererCategory(v, _simbolo(l, c, color_borde, grosor, forma), str(_val(v))))
             if len(vals) < len(todos):  # vacíos: gris neutro al final de la leyenda, nunca un color de la rampa
                 c = (colores or {}).get("Sin dato") or "#d9d9d9"
@@ -1094,16 +1112,7 @@ def _crear_layout(
     # el mapa principal: el de id «mapa»; si no, el primero que no sea un mapa secundario (ubicación, detalle...)
     mapa = next((i for i in mapas if i.id() == "mapa"), None) or next((i for i in mapas if i.id() not in (marcos or {})), None)
     if not plantilla or mapa is None:
-        m = 10
-        panel = 62 if W > H else 0
-        alto_pie = 14 if W > H else 46
-        g = 6 if grilla else 0  # espacio para las coordenadas a los costados del marco
-        mapa = QgsLayoutItemMap(lay)
-        arriba = 26 + g  # las coordenadas de arriba van entre el subtítulo y el marco
-        mapa.attemptMove(QgsLayoutPoint(m + g, arriba))
-        mapa.attemptResize(QgsLayoutSize(W - 2 * m - panel - (4 if panel else 0) - 2 * g, H - arriba - m - alto_pie - (4 if grilla else 0)))
-        mapa.setFrameEnabled(True)
-        lay.addLayoutItem(mapa)
+        mapa, geo = _lienzo_chaski(lay, W, H, grilla, con_panel=not plantilla)
     # contenido del mapa
     ext = None
     if capa_ext is not None:
@@ -1119,6 +1128,8 @@ def _crear_layout(
         mapa.zoomToExtent(ext)
     if escala:
         mapa.setScale(float(escala))
+    elif not plantilla:
+        mapa.setScale(_escala_redonda(mapa.scale()))
     textos = {
         "titulo": titulo,
         "subtitulo": subtitulo,
@@ -1156,76 +1167,7 @@ def _crear_layout(
                 m.updateBoundingRect()  # sin esto, las coordenadas del borde pueden no dibujarse
                 m.refresh()
     else:
-        m = 10
-        _texto(lay, titulo, m, 7, 18, True, ancho=W - 2 * m)
-        if subtitulo:
-            _texto(lay, subtitulo, m, 17, 10, ancho=W - 2 * m, color="#5a5560")
-        x0, y0 = mapa.positionWithUnits().x(), mapa.positionWithUnits().y()
-        ancho_mapa, alto_mapa = mapa.sizeWithUnits().width(), mapa.sizeWithUnits().height()
-        # leyenda
-        ley = QgsLayoutItemLegend(lay)
-        ley.setTitle("Leyenda")
-        ley.setLinkedMap(mapa)
-        lay.addLayoutItem(ley)
-        _filtrar_leyenda(ley, leyenda)
-        g = 6 if grilla else 0
-        if W > H:
-            ley.attemptMove(QgsLayoutPoint(x0 + ancho_mapa + 4 + g, y0))
-            cabe = _ajustar_leyenda(ley, W - (x0 + ancho_mapa + 4 + g) - m, H - y0 - m - 16)
-        else:
-            ley.attemptMove(QgsLayoutPoint(m, y0 + alto_mapa + 4 + g))
-            cabe = _ajustar_leyenda(ley, W - 2 * m, H - (y0 + alto_mapa + 4 + g) - m - 8)
-        # escala
-        esc = QgsLayoutItemScaleBar(lay)
-        esc.setStyle("Single Box")
-        esc.setLinkedMap(mapa)
-        try:
-            km = _enum("Qgis.DistanceUnit.Kilometers", "QgsUnitTypes.DistanceKilometers")
-            esc.applyDefaultSize(km)  # sin la unidad, applyDefaultSize vuelve a metros
-            esc.setUnitLabel("km")
-        except Exception:  # noqa: BLE001
-            esc.applyDefaultSize()
-        lay.addLayoutItem(esc)
-        esc.attemptMove(QgsLayoutPoint(x0 + 4, y0 + alto_mapa - 14))
-        # norte
-        svg = _buscar_svg("arrows/NorthArrow_02.svg") or _buscar_svg("arrows/NorthArrow_11.svg")
-        if svg:
-            n = QgsLayoutItemPicture(lay)
-            n.setPicturePath(svg)
-            n.attemptResize(QgsLayoutSize(12, 18))
-            n.attemptMove(QgsLayoutPoint(x0 + ancho_mapa - 16, y0 + 4))
-            lay.addLayoutItem(n)
-        # grilla de coordenadas
-        if grilla:
-            with contextlib.suppress(Exception):
-                from qgis.core import QgsLayoutItemMapGrid
-
-                gr = QgsLayoutItemMapGrid("Coordenadas", mapa)
-                e = mapa.extent()
-                paso = _paso_bonito(max(e.width(), e.height()) / 5)
-                gr.setIntervalX(paso)
-                gr.setIntervalY(paso)
-                gr.setStyle(_enum("Qgis.MapGridStyle.FrameAndAnnotationsOnly", "QgsLayoutItemMapGrid.FrameAnnotationsOnly"))
-                gr.setAnnotationEnabled(True)
-                gr.setFrameStyle(_enum("Qgis.MapGridFrameStyle.Zebra", "QgsLayoutItemMapGrid.Zebra"))
-                gr.setAnnotationPrecision(0 if paso >= 1 and p.crs().isGeographic() is False else 2)
-                with contextlib.suppress(Exception):
-                    vertical = _enum("Qgis.MapGridAnnotationDirection.Vertical", "QgsLayoutItemMapGrid.Vertical")
-                    for lado in ("Left", "Right"):  # coordenadas giradas a los costados: ocupan menos y no chocan con la leyenda
-                        gr.setAnnotationDirection(vertical, _enum(f"Qgis.MapGridBorderSide.{lado}", f"QgsLayoutItemMapGrid.{lado}"))
-                mapa.grids().addGrid(gr)
-        # pie
-        pie = " | ".join(
-            x
-            for x in [
-                f"Fuente: {fuente}" if fuente else None,
-                f"Elaborado por: {autor}" if autor else None,
-                f"Sistema: {p.crs().authid()}",
-                None if autor and "Chaski GIS" in autor else "Hecho con Chaski GIS by AndeanX",
-            ]
-            if x
-        )
-        _texto(lay, pie, m, H - m - 5, 7, color="#5a5560", ancho=W - 2 * m)
+        ley, cabe = _vestir_chaski(lay, mapa, geo, titulo, subtitulo, autor, fuente, leyenda, grilla)
     mapa.refresh()
     if iface:
         with contextlib.suppress(Exception):
@@ -1236,6 +1178,345 @@ def _crear_layout(
     if not plantilla:
         r["leyenda"] = {"cabe": cabe, "tamano_mm_y_letra": getattr(ley, "_chaski_tam", None)}
     return r
+
+
+# ---- diseño propio de Chaski GIS (layout sin plantilla) ----------------------------------------------------------
+# Marco general azul, mapa con coordenadas UTM en azul y cursiva negrita en los cuatro lados, rosa de los vientos,
+# escala gráfica y numérica, y un panel con ubicación (país, departamento y zona), simbología y membrete.
+AZUL_MARCO, CINTA_FONDO, TINTA = "#005ce6", "#ffffbe", "#111111"
+_ROSA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "recursos", "rosa.svg")
+
+
+def _fuente_rotulos():
+    """BankGothic si está instalada (la de los mapas geológicos peruanos); si no, Arial."""
+    with contextlib.suppress(Exception):
+        from qgis.PyQt.QtGui import QFontDatabase
+
+        familias = QFontDatabase.families() if hasattr(QFontDatabase, "families") else QFontDatabase().families()
+        for f in ("BankGothic Md BT", "BankGothic Lt BT", "Bank Gothic"):
+            if f in familias:
+                return f
+    return "Arial"
+
+
+def _formato(familia, tam, color=TINTA, negrita=False, cursiva=False):
+    f = QgsTextFormat()
+    q = QFont(familia)
+    q.setBold(negrita)
+    q.setItalic(cursiva)
+    f.setFont(q)
+    f.setSize(tam)
+    f.setColor(QColor(color))
+    return f
+
+
+def _caja(lay, x, y, w, h, relleno="255,255,255,255", borde=AZUL_MARCO, ancho=0.5):
+    from qgis.core import QgsFillSymbol, QgsLayoutItemShape
+
+    r = QgsLayoutItemShape(lay)
+    r.setShapeType(_enum("QgsLayoutItemShape.Shape.Rectangle", "QgsLayoutItemShape.Rectangle"))
+    r.setSymbol(QgsFillSymbol.createSimple({"color": relleno, "outline_color": borde, "outline_width": str(ancho)}))
+    lay.addLayoutItem(r)
+    r.attemptMove(QgsLayoutPoint(x, y))
+    r.attemptResize(QgsLayoutSize(w, h))
+    return r
+
+
+def _rotulo(lay, texto, x, y, w, h, fmt, centro=False, ident=None, arriba=False):
+    t = QgsLayoutItemLabel(lay)
+    t.setText(texto)
+    t.setTextFormat(fmt)
+    al = getattr(Qt, "AlignmentFlag", Qt)
+    t.setHAlign(al.AlignHCenter if centro else al.AlignLeft)
+    t.setVAlign(al.AlignTop if arriba else al.AlignVCenter)
+    lay.addLayoutItem(t)
+    t.attemptMove(QgsLayoutPoint(x, y))
+    t.attemptResize(QgsLayoutSize(w, h))
+    if ident:
+        t.setId(ident)
+    return t
+
+
+def _cinta(lay, texto, x, y, w, fuente):
+    """Título de recuadro: cinta amarilla con borde negro dentro de un contorno azul."""
+    _caja(lay, x - 1, y - 1, w + 2, 9, "255,255,255,255", AZUL_MARCO, 0.45)
+    _caja(lay, x, y, w, 7, CINTA_FONDO, TINTA, 0.3)
+    _rotulo(lay, texto, x, y + 0.2, w, 7, _formato(fuente, 10.5, TINTA, True), centro=True)
+
+
+def _lienzo_chaski(lay, W, H, grilla, con_panel=True):
+    """Marco general y mapa principal. Devuelve el mapa y la geometría del panel."""
+    horizontal = W > H
+    m, sep = 6, 3
+    g = 7 if grilla else 2  # espacio de las coordenadas entre el recuadro y el mapa
+    if con_panel:
+        _caja(lay, m, m, W - 2 * m, H - 2 * m, "0,0,0,0", AZUL_MARCO, 0.8)
+    x0, y0 = m + 3, m + 3
+    if not con_panel:
+        caja = (x0, y0, W - 2 * x0, H - 2 * y0)
+        panel = None
+    elif horizontal:
+        ancho_panel = round(W * 0.24)
+        caja = (x0, y0, W - 2 * x0 - ancho_panel - sep, H - 2 * y0)
+        panel = (x0 + caja[2] + sep, y0, ancho_panel, H - 2 * y0)
+    else:
+        alto_panel = round(H * 0.26)
+        caja = (x0, y0, W - 2 * x0, H - 2 * y0 - alto_panel - sep)
+        panel = (x0, y0 + caja[3] + sep, W - 2 * x0, alto_panel)
+    if con_panel:
+        _caja(lay, *caja)
+    mapa = QgsLayoutItemMap(lay)
+    lay.addLayoutItem(mapa)
+    mapa.attemptMove(QgsLayoutPoint(caja[0] + g + 2, caja[1] + g + 2))
+    mapa.attemptResize(QgsLayoutSize(caja[2] - 2 * g - 4, caja[3] - 2 * g - 4))
+    mapa.setFrameEnabled(True)
+    mapa.setFrameStrokeColor(QColor(TINTA))
+    with contextlib.suppress(Exception):
+        from qgis.core import QgsLayoutMeasurement
+
+        mapa.setFrameStrokeWidth(QgsLayoutMeasurement(0.8))
+    mapa.setId("mapa")
+    return mapa, {"panel": panel, "horizontal": horizontal, "W": W, "H": H}
+
+
+def _vestir_chaski(lay, mapa, geo, titulo, subtitulo, autor, fuente, leyenda, grilla):
+    """Grilla, rosa, escala, ubicación, simbología y membrete. Devuelve la leyenda y si cupo."""
+    p = _proy()
+    fr = _fuente_rotulos()
+    mx, my = mapa.positionWithUnits().x(), mapa.positionWithUnits().y()
+    mw, mh = mapa.sizeWithUnits().width(), mapa.sizeWithUnits().height()
+    # grilla con coordenadas en los cuatro lados
+    if grilla:
+        with contextlib.suppress(Exception):
+            from qgis.core import QgsLayoutItemMapGrid as G
+
+            gr = G("Coordenadas", mapa)
+            e = mapa.extent()
+            geografico = p.crs().isGeographic()
+            paso = _paso_bonito(max(e.width(), e.height()) / 5)
+            gr.setIntervalX(paso)
+            gr.setIntervalY(paso)
+            gr.setStyle(_enum("Qgis.MapGridStyle.Lines", "QgsLayoutItemMapGrid.Solid"))
+            gr.setGridLineColor(QColor(0, 0, 0, 70))
+            gr.setGridLineWidth(0.1)
+            gr.setAnnotationEnabled(True)
+            gr.setAnnotationPrecision(2 if geografico else 0)
+            gr.setAnnotationTextFormat(_formato("Arial", 7.5, AZUL_MARCO, True, True))
+            gr.setAnnotationFrameDistance(1.2)
+            vertical = _enum("Qgis.MapGridAnnotationDirection.Vertical", "QgsLayoutItemMapGrid.Vertical")
+            for lado in ("Left", "Right"):
+                gr.setAnnotationDirection(vertical, _enum(f"Qgis.MapGridBorderSide.{lado}", f"QgsLayoutItemMapGrid.{lado}"))
+            gr.setFrameStyle(_enum("Qgis.MapGridFrameStyle.InteriorTicks", "QgsLayoutItemMapGrid.InteriorTicks"))
+            gr.setFrameWidth(1.6)
+            gr.setFramePenSize(0.3)
+            mapa.grids().addGrid(gr)
+            mapa.updateBoundingRect()  # sin esto, las coordenadas del borde no se dibujan
+    # rosa de los vientos arriba a la derecha, dentro del mapa
+    if os.path.exists(_ROSA):
+        lado = max(16.0, min(32.0, min(mw, mh) * 0.13))
+        r = QgsLayoutItemPicture(lay)
+        r.setPicturePath(_ROSA)
+        lay.addLayoutItem(r)
+        r.attemptResize(QgsLayoutSize(lado, lado * 1.03))
+        r.attemptMove(QgsLayoutPoint(mx + mw - lado - 4, my + 4))
+        r.setId("norte")
+    # escala gráfica (abajo a la izquierda) y numérica
+    esc = QgsLayoutItemScaleBar(lay)
+    esc.setStyle("Single Box")
+    esc.setLinkedMap(mapa)
+    lay.addLayoutItem(esc)
+    try:
+        km = _enum("Qgis.DistanceUnit.Kilometers", "QgsUnitTypes.DistanceKilometers")
+        esc.applyDefaultSize(km)
+        esc.setUnitLabel("Km")
+    except Exception:  # noqa: BLE001
+        esc.applyDefaultSize()
+    esc.setNumberOfSegments(4)
+    esc.setNumberOfSegmentsLeft(0)
+    esc.setHeight(2.2)
+    esc.setTextFormat(_formato(fr, 8, TINTA))
+    esc.setBackgroundEnabled(True)
+    esc.setBackgroundColor(QColor(255, 255, 255, 220))
+    esc.setId("escala")
+    _ajustar_escala(esc, mapa)
+    esc.attemptMove(QgsLayoutPoint(mx + 3, my + mh - 13))
+    num = QgsLayoutItemLabel(lay)
+    num.setText("ESCALA 1:[% replace(format_number(map_get(item_variables('mapa'), 'map_scale'), 0), ',', ' ') %]")
+    num.setTextFormat(_formato(fr, 9, TINTA, True))
+    lay.addLayoutItem(num)
+    num.adjustSizeToText()
+    num.setBackgroundEnabled(True)
+    num.setBackgroundColor(QColor(255, 255, 255, 220))
+    num.setMarginX(1.5)
+    num.setId("escala_numero")
+    # panel
+    px, py, pw, ph = geo["panel"]
+    sep = 3
+    if geo["horizontal"]:
+        num.attemptMove(QgsLayoutPoint(mx + mw - 48, my + mh - 8))
+        num.attemptResize(QgsLayoutSize(45, 5.5))
+        alto_ubi = min(ph * 0.33, pw * 1.0)
+        alto_mem = max(44.0, ph * 0.25)
+        cajas = {
+            "ubicacion": (px, py, pw, alto_ubi),
+            "simbologia": (px, py + alto_ubi + sep, pw, ph - alto_ubi - alto_mem - 2 * sep),
+            "membrete": (px, py + ph - alto_mem, pw, alto_mem),
+        }
+    else:
+        num.attemptMove(QgsLayoutPoint(mx + mw - 48, my + mh - 8))
+        num.attemptResize(QgsLayoutSize(45, 5.5))
+        a = (pw - 2 * sep) / 3.2
+        cajas = {
+            "ubicacion": (px, py, a, ph),
+            "simbologia": (px + a + sep, py, a * 1.2, ph),
+            "membrete": (px + 2.2 * a + 2 * sep, py, a, ph),
+        }
+    for x, y, w, h in cajas.values():
+        _caja(lay, x, y, w, h)
+    # ubicación
+    x, y, w, h = cajas["ubicacion"]
+    _cinta(lay, "UBICACIÓN", x + w * 0.18, y + 3, w * 0.64, fr)
+    with contextlib.suppress(Exception):
+        _mapa_ubicacion(lay, mapa, x + 3, y + 13, w - 6, h - 16)
+    # simbología
+    x, y, w, h = cajas["simbologia"]
+    _cinta(lay, "SIMBOLOGÍA", x + w * 0.18, y + 3, w * 0.64, fr)
+    ley = QgsLayoutItemLegend(lay)
+    ley.setTitle("")
+    ley.setLinkedMap(mapa)
+    ley.setBackgroundEnabled(False)
+    ley.setFrameEnabled(False)
+    lay.addLayoutItem(ley)
+    _filtrar_leyenda(ley, leyenda)
+    ley.attemptMove(QgsLayoutPoint(x + 3, y + 14))
+    cabe = _ajustar_leyenda(ley, w - 6, h - 17)
+    ley.setId("leyenda")
+    # membrete
+    x, y, w, h = cajas["membrete"]
+    _rotulo(lay, titulo or "", x + 3, y + 2, w - 6, 12, _formato("Arial", 10.5, TINTA, True), centro=True, ident="titulo")
+    alto_sub = 0
+    if subtitulo:
+        _rotulo(lay, subtitulo, x + 3, y + 13, w - 6, 7, _formato("Arial", 7.5, "#3d4248", False, True), centro=True, ident="subtitulo")
+        alto_sub = 6
+    yl = y + 15 + alto_sub
+    _caja(lay, x, yl, w, 0.01, "0,0,0,0", AZUL_MARCO, 0.35)
+    filas = [
+        ("ELABORADO POR", autor or "Chaski GIS by AndeanX"),
+        ("SISTEMA", f"{p.crs().description()} ({p.crs().authid()})"),
+        ("FUENTE", fuente or "Indicar la fuente de los datos"),
+    ]
+    yy = yl + 1.5
+    alto_fila = min(8.0, max(4.5, (y + h - 9 - yy) / len(filas)))
+    for k, v in filas:
+        _rotulo(lay, k, x + 3, yy, 24, alto_fila, _formato("Arial", 6, TINTA, True), arriba=True)
+        _rotulo(lay, v, x + 27, yy, w - 30, alto_fila, _formato("Arial", 6, "#3d4248"), arriba=True)
+        yy += alto_fila
+    _rotulo(lay, "Chaski GIS by AndeanX", x + 3, y + h - 7, w - 26, 5, _formato("Arial", 5.5, "#8d8996", False, True))
+    _rotulo(lay, "MAPA N.°", x + w - 26, y + h - 8, 13, 6, _formato("Arial", 6, TINTA, True))
+    _rotulo(lay, "01", x + w - 13, y + h - 9.5, 11, 8, _formato("Arial", 14, TINTA, True, True), ident="numero")
+    return ley, cabe
+
+
+def _mapa_ubicacion(lay, principal, x, y, w, h):
+    """País y departamentos (mapa mundial de QGIS), el departamento de la zona en naranja y la zona en rojo."""
+    from qgis.core import (
+        QgsFillSymbol,
+        QgsLayoutItemMapOverview,
+        QgsPointXY,
+        QgsRuleBasedRenderer,
+        QgsVectorLayer,
+    )
+
+    p = _proy()
+    ruta = os.path.join(QgsApplication.pkgDataPath(), "resources", "data", "world_map.gpkg")
+    if not os.path.exists(ruta):
+        return None
+    wgs = QgsCoordinateReferenceSystem("EPSG:4326")
+    c = principal.extent().center()
+    c = QgsCoordinateTransform(p.crs(), wgs, p).transform(QgsPointXY(c.x(), c.y()))
+
+    def capa(tabla, nombre):
+        ya = p.mapLayersByName(nombre)
+        if ya:
+            return ya[0]
+        v = QgsVectorLayer(f"{ruta}|layername={tabla}", nombre, "ogr")
+        if v.isValid():
+            p.addMapLayer(v, False)  # solo para el recuadro: no aparece en la lista de capas
+        return v if v.isValid() else None
+
+    paises = capa("countries", "Chaski · países (ubicación)")
+    deptos = capa("states_provinces", "Chaski · departamentos (ubicación)")
+    if paises is None or deptos is None:
+        return None
+    rq = QgsFeatureRequest().setFilterRect(QgsRectangle(c.x() - 1e-6, c.y() - 1e-6, c.x() + 1e-6, c.y() + 1e-6))
+    depto = next((f for f in deptos.getFeatures(rq) if f.geometry().contains(QgsGeometry.fromPointXY(c))), None)
+    pais_a3 = depto["adm0_a3"] if depto else None
+    nombre_depto = depto["name"] if depto else ""
+    simple = QgsFillSymbol.createSimple
+
+    def reglas(capa, reglas_):
+        raiz = QgsRuleBasedRenderer.Rule(None)
+        for filtro, sim in reglas_:
+            raiz.appendChild(QgsRuleBasedRenderer.Rule(sim, filterExp=filtro))
+        capa.setRenderer(QgsRuleBasedRenderer(raiz))
+
+    reglas(paises, [("", simple({"color": "#ece9e2", "outline_color": "#9a958c", "outline_width": "0.15"}))])
+    if pais_a3:
+        nd = nombre_depto.replace("'", "''")
+        reglas(
+            deptos,
+            [
+                (
+                    f"\"adm0_a3\" = '{pais_a3}' AND \"name\" = '{nd}'",
+                    simple({"color": "#f6a54a", "outline_color": "#5c5c5c", "outline_width": "0.12"}),
+                ),
+                (
+                    f"\"adm0_a3\" = '{pais_a3}' AND \"name\" <> '{nd}'",
+                    simple({"color": "#fbf3df", "outline_color": "#8b8b8b", "outline_width": "0.1"}),
+                ),
+            ],
+        )
+    m = QgsLayoutItemMap(lay)
+    lay.addLayoutItem(m)
+    m.attemptMove(QgsLayoutPoint(x, y))
+    m.attemptResize(QgsLayoutSize(w, h))
+    m.setCrs(wgs)
+    m.setLayers([deptos, paises])
+    m.setKeepLayerSet(True)
+    m.setBackgroundEnabled(True)
+    m.setBackgroundColor(QColor("#bfe3f5"))
+    m.setFrameEnabled(True)
+    m.setFrameStrokeColor(QColor(TINTA))
+    if pais_a3:
+        caja = None
+        for f in paises.getFeatures(QgsFeatureRequest().setFilterExpression(f"\"ISO_A3\" = '{pais_a3}'")):
+            caja = f.geometry().boundingBox()
+        if caja is None:
+            caja = depto.geometry().boundingBox()
+    else:
+        caja = QgsRectangle(c.x() - 8, c.y() - 8, c.x() + 8, c.y() + 8)
+    caja.scale(1.12)
+    m.zoomToExtent(caja)
+    ov = QgsLayoutItemMapOverview("Zona", m)
+    ov.setLinkedMap(principal)
+    ov.setFrameSymbol(simple({"color": "230,0,0,90", "outline_color": "#e60000", "outline_width": "0.7"}))
+    m.overviews().addOverview(ov)
+    if nombre_depto:
+        t = _rotulo(lay, nombre_depto.upper(), x + 1.5, y + h - 6, w - 3, 5, _formato("Arial", 6.5, "#ffffff", True))
+        t.setBackgroundEnabled(False)
+        with contextlib.suppress(Exception):
+            fmt = t.textFormat()
+            from qgis.core import QgsTextBackgroundSettings
+
+            fondo = QgsTextBackgroundSettings()
+            fondo.setEnabled(True)
+            fondo.setFillColor(QColor(AZUL_MARCO))
+            fondo.setSize(QSizeF(1.2, 0.6))
+            fmt.setBackground(fondo)
+            t.setTextFormat(fmt)
+    m.setId("ubicacion")
+    m.refresh()
+    return m
 
 
 def _marcos(lay, principal, marcos):
@@ -1385,6 +1666,19 @@ def _ajustar_escala(esc, mapa):
             unidad = esc.mapUnitsPerScaleBarUnit() or 1.0
         esc.setUnitsPerSegment(_paso_bonito(e.width() / unidad / 3 / n))
         esc.update()
+
+
+def _escala_redonda(e):
+    """La escala que sigue hacia arriba con dos cifras redondas: 269 379 -> 275 000, 48 200 -> 50 000."""
+    import math
+
+    if e <= 0:
+        return e
+    b = 10 ** (math.floor(math.log10(e)) - 1)
+    for k in (10, 12, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30, 35, 40, 45, 50, 60, 70, 75, 80, 90, 100):
+        if e <= k * b:
+            return k * b
+    return 100 * b
 
 
 def _paso_bonito(x):
