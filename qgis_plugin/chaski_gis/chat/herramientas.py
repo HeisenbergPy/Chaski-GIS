@@ -1,7 +1,7 @@
 # Chaski GIS by AndeanX. Copyright (C) 2026 Team AndeanX. GPLv2+.
 """De dónde salen las herramientas del chat.
 
-ServidorMCP   el servidor Chaski GIS completo (78 herramientas: QGIS, ArcGIS, datos, ráster, web y asesor).
+ServidorMCP   el servidor Chaski GIS completo (80 herramientas: QGIS, ArcGIS, datos, ráster, web y asesor).
 QGISDirecto   sin instalar nada más: las herramientas de QGIS hablan directo con el complemento (catálogo fijo).
 
 Para los modelos gratis (pocos tokens por minuto) existe el modo ligero: al inicio solo van QGIS y el asesor, y el
@@ -25,7 +25,7 @@ GRUPOS = {
     "chaski": "asesor: recomendaciones paso a paso, ideas, consejos de cartografía y estado",
     "web": "datos de internet: INGEMMET, IGN, ANA, Sentinel-2, DEM, OpenStreetMap, geocodificar y descargar",
     "datos": "archivos de la PC sin abrir programas: leer, unir tablas, geoprocesos, convertir, coordenadas, gráficos",
-    "raster": "rásters sin abrir programas: pendiente, sombreado, índices, recortar, reclasificar, perfiles y secciones",
+    "raster": "rásters sin abrir programas: pendiente, índices, recortar, reclasificar, perfiles, secciones, cuencas e interpolación",
     "arcgis": "ArcGIS Pro y ArcMap: geoprocesamiento, proyectos, simbología, layouts y exportación",
     "estilo": "perfil de estilo propio (plantillas y colores del usuario)",
 }
@@ -119,7 +119,7 @@ def herramienta_meta(disponibles: set[str]) -> dict:
 
 
 # ------------------------------------------------------------------------------------- resultado normalizado
-def normalizar(resultado_mcp: dict, max_texto: int = 12000) -> dict:
+def normalizar(resultado_mcp: dict, max_texto: int = 8000) -> dict:
     """Resultado MCP -> {'texto': str, 'imagenes': [{'mime', 'data'}], 'error': bool}."""
     textos, imagenes = [], []
     for c in resultado_mcp.get("content") or []:
@@ -213,7 +213,9 @@ class QGISDirecto(Fuente):
         if not h:
             texto = f"'{nombre}' necesita el servidor completo de Chaski GIS (ahora estás en modo QGIS directo)."
             return {"content": [{"type": "text", "text": texto}], "isError": True}
-        args = {h["args"].get(k, k): v for k, v in (argumentos or {}).items() if v is not None}
+        argumentos = dict(argumentos or {})
+        nitida = bool(argumentos.pop("nitida", False))  # solo decide el tamaño de la vista previa, no va a QGIS
+        args = {h["args"].get(k, k): v for k, v in argumentos.items() if v is not None}
         png = None
         if h.get("imagen"):
             png = str(Path(tempfile.gettempdir()) / f"chaski_chat_{uuid.uuid4().hex[:8]}.png")
@@ -226,14 +228,59 @@ class QGISDirecto(Fuente):
             return {"content": [{"type": "text", "text": f"{type(e).__name__}: {e}"}], "isError": True}
         if png:
             try:
-                datos = base64.b64encode(Path(png).read_bytes()).decode()
+                mime, datos = imagen_ligera(png, 1600 if nitida else 1200)
             finally:
                 try:
                     os.remove(png)
                 except OSError:
                     pass
-            return {"content": [{"type": "image", "data": datos, "mimeType": "image/png"}], "isError": False}
-        return {"content": [{"type": "text", "text": json.dumps(r, ensure_ascii=False, default=str)}], "isError": False}
+            return {"content": [{"type": "image", "data": datos, "mimeType": mime}], "isError": False}
+        texto = json.dumps(r, ensure_ascii=False, separators=(",", ":"), default=str)
+        return {"content": [{"type": "text", "text": texto}], "isError": False}
+
+
+def imagen_ligera(ruta: str, lado: int = 1200) -> tuple[str, str]:
+    """PNG -> JPEG de 1200 px de lado mayor en base64 (unas 4 veces menos tokens que un PNG grande). Usa Pillow si
+    está; si no, QImage (seguro fuera del hilo principal); si ninguno está, manda el archivo tal cual."""
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(ruta) as im:
+            im.load()
+            fondo = Image.new("RGB", im.size, "white")
+            fondo.paste(im.convert("RGBA"), mask=im.convert("RGBA").getchannel("A"))
+            fondo.thumbnail((lado, lado), Image.LANCZOS)
+            b = io.BytesIO()
+            fondo.save(b, "JPEG", quality=82, optimize=True)
+        return "image/jpeg", base64.b64encode(b.getvalue()).decode()
+    except ImportError:
+        pass
+    try:
+        from qgis.PyQt.QtCore import QBuffer, QByteArray, QIODevice, Qt
+        from qgis.PyQt.QtGui import QColor, QImage, QPainter
+
+        im = QImage(ruta)
+        if not im.isNull():
+            if max(im.width(), im.height()) > lado:
+                modo = getattr(Qt, "SmoothTransformation", None) or Qt.TransformationMode.SmoothTransformation
+                aspecto = getattr(Qt, "KeepAspectRatio", None) or Qt.AspectRatioMode.KeepAspectRatio
+                im = im.scaled(lado, lado, aspecto, modo)
+            formato = getattr(QImage, "Format_RGB32", None) or QImage.Format.Format_RGB32
+            lienzo = QImage(im.size(), formato)
+            lienzo.fill(QColor("white"))
+            pintor = QPainter(lienzo)
+            pintor.drawImage(0, 0, im)
+            pintor.end()
+            ba = QByteArray()
+            buf = QBuffer(ba)
+            buf.open(getattr(QIODevice, "WriteOnly", None) or QIODevice.OpenModeFlag.WriteOnly)
+            lienzo.save(buf, "JPG", 82)
+            return "image/jpeg", base64.b64encode(bytes(ba)).decode()
+    except Exception:  # noqa: BLE001
+        pass
+    return "image/png", base64.b64encode(Path(ruta).read_bytes()).decode()
 
 
 def orden_qgis(cmd: str, args: dict, timeout: float = 1800):

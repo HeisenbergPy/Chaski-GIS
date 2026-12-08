@@ -44,7 +44,7 @@ otro cliente compatible.
 > (through a persistent arcpy worker), your local geodata and public web sources: INGEMMET, IGN, ANA, SENAMHI,
 > CENEPRED, Copernicus DEM, Sentinel-2, ESA WorldCover and OpenStreetMap. The QGIS plugin ships its own chat panel that
 > works with free models (Gemini, Groq, OpenRouter, GitHub Models, Mistral), local models (Ollama, LM Studio), paid
-> APIs (Claude, OpenAI, DeepSeek) and agent CLIs (Claude Code, Codex, Gemini CLI); the same 78 tools are available to
+> APIs (Claude, OpenAI, DeepSeek) and agent CLIs (Claude Code, Codex, Gemini CLI); the same 80 tools are available to
 > any MCP client. It also works with no GIS open (geoprocessing, format and coordinate conversion, terrain, spectral
 > indices, geological cross-sections with apparent dip) and acts as an advisor for 17 kinds of GIS work. Every result
 > is written to a new file and every download carries a citation note. Built by
@@ -98,7 +98,7 @@ los servicios geográficos públicos.
 ---
 **Opción A. Chat dentro de QGIS, sin costo.**
 
-1. Instala [uv](https://docs.astral.sh/uv/) para tener las 78 herramientas (sin uv, el chat usa las 24 de QGIS):
+1. Instala [uv](https://docs.astral.sh/uv/) para tener las 80 herramientas (sin uv, el chat usa las 24 de QGIS):
    `winget install astral-sh.uv`.
 2. Descarga `chaski_gis_qgis_v*.zip` de la [última versión](https://github.com/HeisenbergPy/Chaski-GIS/releases/latest)
    e instálalo en QGIS: *Complementos > Administrar e instalar complementos > Instalar a partir de ZIP*.
@@ -170,6 +170,12 @@ la ventana de contexto del modelo; por dentro, el plan o el límite del proveedo
 con las ventanas de 5 horas y de la semana de Claude Code, los límites por minuto de Groq, OpenAI, OpenRouter y
 Claude, y los tokens del chat. Es solo informativo.
 
+**Ahorro de tokens.** Chaski GIS cuida lo que cada agente lee en cada mensaje: las definiciones de las herramientas
+van sin los títulos y alternativas nulas que se generan solos (un tercio menos), los resultados van en JSON compacto,
+las vistas previas de mapas y layouts se mandan como JPEG de 1200 px (unas cuatro veces menos que un PNG grande;
+`nitida=True` cuando hay que leer textos chicos) y, con Claude por API, el chat usa caché de instrucciones para que
+cada vuelta del agente relea lo ya enviado a una fracción del precio.
+
 **Chat en ArcGIS Pro y ArcMap.** ArcGIS no admite paneles de Python, así que el chat se abre desde una caja de
 herramientas: descarga `chaski_gis_arcgis_vX.zip` de [Releases](https://github.com/HeisenbergPy/Chaski-GIS/releases),
 descomprímelo en una carpeta fija y, en el panel *Catálogo*, agrega `Chaski GIS.pyt` (*Cajas de herramientas >
@@ -184,7 +190,7 @@ acceso rápido.
 </p>
 
 **Con o sin el servidor.** Si el servidor de Chaski GIS está instalado (o si hay `uv` para descargarlo), el chat usa
-las 78 herramientas. Si no, trabaja en modo *QGIS directo* con las 24 herramientas de QGIS, sin instalar nada más.
+las 80 herramientas. Si no, trabaja en modo *QGIS directo* con las 24 herramientas de QGIS, sin instalar nada más.
 
 **Conectar otros programas.** Para usar Chaski GIS en Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor, VS Code,
 Windsurf o LM Studio, basta un comando (o la pestaña *Usar en otros programas* de los ajustes del chat). Agrega Chaski
@@ -330,14 +336,14 @@ El complemento también puede copiarse desde [`qgis_plugin/chaski_gis`](qgis_plu
 # **6. Herramientas**
 
 ---
-78 herramientas en siete grupos. Cada una declara si solo lee, si crea archivos nuevos o si puede modificar algo, para
+80 herramientas en siete grupos. Cada una declara si solo lee, si crea archivos nuevos o si puede modificar algo, para
 que el cliente pida confirmación solo cuando corresponde.
 
 | Grupo | N.º | Ejemplos de pedidos |
 |---|---:|---|
 | **Asesor** `chaski_*` | 6 | "¿cómo hago un mapa de susceptibilidad?", "dame ideas de tesis de minería", "¿cuántas clases uso?" |
 | **Datos locales** `datos_*` | 13 | "¿Qué hay en D:\Proyecto?", "une el Excel del censo a los distritos por ubigeo", "convierte mis estaciones (Excel en UTM) a puntos" |
-| **Raster sin programas** `raster_*` | 7 | "pendiente media por unidad geológica", "NDVI de esta imagen", "perfil A-A' con la geología" |
+| **Raster sin programas** `raster_*` | 9 | "pendiente media por unidad geológica", "delimita la cuenca desde este punto", "interpola el Cu de mis muestras" |
 | **Web** `web_*` | 11 | "baja la geología 50k de esta zona", "busca Sentinel-2 de mayo sin nubes", "baja el DEM en UTM 17 Sur", "trae los ríos de OpenStreetMap" |
 | **QGIS en vivo** `qgis_*` | 24 | "carga el WMS de SENAMHI", "calcula la pendiente", "colorea la litología por unidad", "arma un A4 con leyenda y grilla y expórtalo" |
 | **ArcGIS Pro y ArcMap** `arcgis_*` | 16 | "Buffer de 200 m a las fallas", "arma el proyecto en Pro con mi plantilla", "colorea la geología por unidad y expórtalo" |
@@ -370,6 +376,8 @@ que el cliente pida confirmación solo cuando corresponde.
 | `raster_recortar`, `raster_reclasificar` | Recorte, reproyección y clases con hectáreas por clase |
 | `raster_estadisticas`, `raster_perfil` | Estadísticas por polígono y perfil A-A' con la geología que corta |
 | `raster_seccion_geologica` | Sección geológica A-A': contactos y fallas en profundidad con el buzamiento aparente de tus medidas; PNG, SVG y CSV |
+| `raster_cuenca` | Cuenca desde un punto de salida: red de drenaje con orden de Strahler y morfometría (Kc, Kf, densidad de drenaje, integral hipsométrica) |
+| `raster_interpolar` | Kriging ordinario o IDW desde puntos, con semivariograma, validación cruzada y log10 para datos sesgados |
 | `web_geocodificar` | Ubica un lugar por su nombre: bbox en grados y zona UTM |
 | `web_buscar_fuentes` | Catálogo de fuentes por tema y región |
 | `web_explorar_arcgis` | Servicios, capas y campos de un servidor ArcGIS REST |
@@ -481,7 +489,7 @@ se puede pedir por su nombre (`plantilla="mi_a4_vertical"`) y `estilo_perfil` li
 ---
 ```
 src/chaski_gis/          Servidor MCP
-  server.py              78 herramientas, recetas, recursos y línea de comandos
+  server.py              80 herramientas, recetas, recursos y línea de comandos
   nucleo.py              Registro, anotaciones y carpetas permitidas
   locales.py             Lectura, comparación, unión y conversión de datos locales
   web.py                 Catálogo, ArcGIS REST, WMS, STAC, DEM, WorldCover, OSM y descargas

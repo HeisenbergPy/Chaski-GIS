@@ -195,7 +195,8 @@ consejos:
   interpolacion: |
     Interpolar solo cuando las muestras cubren la zona de forma pareja. IDW para explorar; kriging cuando hay
     suficientes datos (más de 50) y estudias el variograma. No interpoles sedimentos de quebrada (usa la cuenca) ni
-    extrapoles fuera de las muestras. Muestra siempre los puntos encima.
+    extrapoles fuera de las muestras. Muestra siempre los puntos encima. raster_interpolar hace los dos y da la
+    validación cruzada (RMSE, R²): elige el de menor error, no el que se vea más bonito.
   calidad: |
     Antes de mapear revisa: CRS de cada capa, geometrías inválidas, duplicados, claves para unir (datos_comparar_claves),
     coordenadas cambiadas (este por norte) y la fecha de cada fuente.

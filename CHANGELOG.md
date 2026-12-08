@@ -1,5 +1,38 @@
 # Novedades de Chaski GIS by AndeanX
 
+## 0.5.0 (diciembre de 2026)
+
+**Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.5.0.zip` de esta página y, en QGIS, entra a
+*Complementos > Administrar e instalar > Instalar a partir de ZIP*. Para ArcGIS, `chaski_gis_arcgis_v0.5.0.zip`.
+
+### Menos tokens en cada mensaje
+- Las definiciones de las 80 herramientas ocupan un tercio menos: se quitaron los títulos y las alternativas nulas
+  que pydantic agrega solo a cada parámetro. Lo que acepta cada herramienta no cambia.
+- Los resultados van en JSON compacto, sin sangría.
+- `qgis_ver_mapa`, `qgis_ver_layout` y `arcgis_ver_layout` devuelven un JPEG de 1200 px de lado mayor en lugar de un
+  PNG grande (unas cuatro veces menos tokens). Con `nitida=True` sale de 1600 px para leer textos pequeños. El modo
+  QGIS directo del chat hace lo mismo.
+- Chat con Claude por API: caché de instrucciones (herramientas y reglas con una marca fija y la conversación con una
+  automática), así cada vuelta del agente relee lo ya enviado a una fracción del precio.
+- Valores por defecto más cortos: `qgis_atributos` devuelve 25 filas, `qgis_buscar_algoritmos` 20 resultados y el
+  chat recorta cada resultado a 8 000 caracteres.
+
+### Cuencas sin programas abiertos
+- `raster_cuenca`: rellena depresiones (Priority-Flood + ε, Barnes et al. 2014), calcula dirección D8 y acumulación,
+  ajusta el punto de salida al cauce más cercano y delimita la cuenca. Entrega un GPKG con la cuenca, la salida y los
+  cauces con su orden de Strahler, el raster de área acumulada en km², una figura y la morfometría: área, perímetro,
+  compacidad de Gravelius, factor de forma de Horton, cotas, relieve, densidad de drenaje e integral hipsométrica,
+  con una lectura breve de cada índice. Avisa si la cuenca toca el borde del DEM.
+- En el DEM de 30 m de Cajamarca (1,4 millones de celdas) tarda unos 6 segundos.
+
+### Interpolación sin programas abiertos
+- `raster_interpolar`: kriging ordinario (semivariograma esférico, exponencial o gaussiano, elegido por el mejor
+  ajuste) o IDW, con validación cruzada dejando uno fuera (RMSE, error medio y R²) para comparar métodos, raster de
+  desviación del kriging y figura con el mapa y el semivariograma.
+- Para geoquímica: interpola en log10 cuando los datos tienen fuerte sesgo, toma los valores `<LD` como la mitad del
+  límite, promedia muestras repetidas en el mismo lugar y recorta a la envolvente de los puntos (o a una máscara) para
+  no extrapolar.
+
 ## 0.4.0 (diciembre de 2026)
 
 **Instalar en ArcGIS:** descarga `chaski_gis_arcgis_v0.4.0.zip`, descomprímelo en una carpeta fija y agrega

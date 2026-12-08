@@ -77,10 +77,9 @@ flujos:
     fuentes: [copernicus-dem, ana-snirh, senamhi, chirps]
     pasos:
       - {hacer: "Bajar el DEM en UTM con margen alrededor de la cuenca", herramientas: [web_dem]}
-      - {hacer: "Corregir depresiones y calcular dirección y acumulación de flujo", herramientas: [qgis_algoritmo, arcgis_herramienta], nota: "QGIS: grass:r.watershed o sagang:fillsinkswangliu; ArcGIS: Fill, Flow Direction, Flow Accumulation"}
-      - {hacer: "Delimitar la cuenca desde el punto de salida", herramientas: [datos_crear, qgis_algoritmo, arcgis_herramienta], nota: "QGIS: grass:r.water.outlet; ArcGIS: Snap Pour Point + Watershed"}
+      - {hacer: "Delimitar la cuenca desde el punto de salida: relleno, D8, acumulación, red con orden de Strahler y morfometría en un paso", herramientas: [raster_cuenca], nota: "Sin programas abiertos. En QGIS también: grass:r.watershed; en ArcGIS: Fill, Flow Direction, Watershed"}
       - {hacer: "Comparar con las cuencas oficiales de la ANA (Pfafstetter)", herramientas: [web_descargar_arcgis]}
-      - {hacer: "Área, perímetro y longitud de cauces para la morfometría", herramientas: [datos_geoproceso, datos_estadisticas]}
+      - {hacer: "Revisar la morfometría (Kc, Kf, densidad de drenaje, integral hipsométrica) que entrega raster_cuenca", herramientas: [raster_cuenca]}
       - {hacer: "Perfil longitudinal del río principal", herramientas: [raster_perfil]}
     mapa: {tipo: "Cuenca + red de drenaje por orden de Strahler + relieve", colores: "azules por orden de río"}
     consejos: ["Usa la ANA como referencia oficial y explica las diferencias", "Índice de compacidad y factor de forma salen de área y perímetro"]
@@ -274,7 +273,7 @@ flujos:
     pasos:
       - {hacer: "Muestras a puntos y estadísticas por elemento (percentiles)", herramientas: [datos_tabla_a_puntos, datos_estadisticas, datos_grafico]}
       - {hacer: "Umbral de anomalía (media + 2 desviaciones o percentil 95) o símbolos graduados", herramientas: [qgis_estilo, arcgis_estilo]}
-      - {hacer: "Interpolar solo si las muestras cubren bien la zona", herramientas: [qgis_algoritmo, arcgis_herramienta], nota: "QGIS: qgis:idwinterpolation; ArcGIS: IDW o Kriging"}
+      - {hacer: "Interpolar solo si las muestras cubren bien la zona; comparar kriging e IDW por la validación cruzada", herramientas: [raster_interpolar], nota: "log10 automático si los datos están sesgados; '<LD' se toma como LD/2"}
       - {hacer: "Promedio por unidad geológica", herramientas: [datos_geoproceso, datos_estadisticas]}
     mapa: {tipo: "Símbolos graduados (preferido) o superficie interpolada con los puntos encima"}
     consejos: ["Usa escala logarítmica para leyes", "Interpolar sedimentos de quebrada no tiene sentido; usa las cuencas"]

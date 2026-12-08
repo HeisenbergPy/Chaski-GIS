@@ -61,6 +61,7 @@ PARAMETROS_RUTA = (
     "bandas",
     "estructuras",
     "fallas",
+    "mascara",
 )
 
 
@@ -155,3 +156,68 @@ def registrador(mcp):
         return decorar
 
     return herramienta
+
+
+# ------------------------------------------------------------------------------------------ ahorro de tokens
+# Cada cliente (Claude, Codex, Gemini, el chat de QGIS) lee la lista de herramientas en cada mensaje y cada resultado
+# se queda en la conversación. Por eso los esquemas van sin lo que pydantic agrega solo (títulos repetidos,
+# "anyOf con null", "default": null) y los resultados en JSON compacto (sin sangría: ~40 % menos de tokens).
+def esquema_compacto(esq):
+    """Mismo esquema, sin títulos automáticos ni alternativas nulas. Lo que aceptan las herramientas no cambia: la
+    validación la hace pydantic con la firma de la función, no con este texto."""
+    if isinstance(esq, list):
+        return [esquema_compacto(x) for x in esq]
+    if not isinstance(esq, dict):
+        return esq
+    for clave in ("anyOf", "oneOf"):
+        opciones = esq.get(clave)
+        if isinstance(opciones, list):
+            utiles = [o for o in opciones if not (isinstance(o, dict) and o.get("type") == "null")]
+            if utiles and len(utiles) < len(opciones):
+                resto = {k: v for k, v in esq.items() if k != clave}
+                if len(utiles) == 1:
+                    return esquema_compacto({**utiles[0], **resto})
+                return esquema_compacto({**resto, clave: utiles})
+    r = {}
+    for k, v in esq.items():
+        if k == "title" or (k == "default" and v is None):
+            continue
+        if k in ("properties", "$defs", "definitions") and isinstance(v, dict):
+            r[k] = {nombre: esquema_compacto(sub) for nombre, sub in v.items()}  # los nombres de campo se conservan
+        else:
+            r[k] = esquema_compacto(v)
+    return r
+
+
+def _a_json(o):
+    if hasattr(o, "item"):  # escalares de numpy
+        return o.item()
+    if hasattr(o, "tolist"):
+        return o.tolist()
+    return str(o)
+
+
+def resultado_compacto(r):
+    """dict o lista -> JSON en una línea (tildes tal cual). Imágenes, textos y contenidos MCP pasan sin cambios."""
+    import json
+
+    contenidos = ("Image", "TextContent", "ImageContent")
+    if isinstance(r, (dict, list)) and not any(type(x).__name__ in contenidos for x in (r if isinstance(r, list) else [])):
+        return json.dumps(r, ensure_ascii=False, separators=(",", ":"), default=_a_json)
+    return r
+
+
+def compactar(mcp) -> None:
+    """Aplica el ahorro de tokens a todas las herramientas ya registradas (llamar al final del servidor)."""
+    for t in mcp._tool_manager.list_tools():
+        t.parameters = esquema_compacto(t.parameters)
+        if getattr(t.fn, "_chaski_compacta", False):
+            continue
+        fn = t.fn
+
+        @functools.wraps(fn)
+        def compacta(*args, _fn=fn, **kwargs):
+            return resultado_compacto(_fn(*args, **kwargs))
+
+        compacta._chaski_compacta = True
+        t.fn = compacta

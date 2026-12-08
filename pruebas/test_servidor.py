@@ -97,3 +97,34 @@ def test_plantilla_por_nombre_del_perfil(tmp_path, monkeypatch):
     assert server._plantilla(None, ".qpt") is None
     with pytest.raises(FileNotFoundError):
         server._plantilla("otra", ".qpt")
+
+
+# ------------------------------------------------------------------------------------------ ahorro de tokens
+def test_esquemas_compactos():
+    """Sin títulos automáticos ni 'anyOf' con null: cada cliente relee esta lista en cada mensaje."""
+    import json
+
+    for h in _herramientas():
+        texto = json.dumps(h.inputSchema)
+        assert '"title"' not in texto, h.name
+        assert '{"type": "null"}' not in texto, h.name
+        assert '"default": null' not in texto, h.name
+
+
+def test_opcional_sigue_aceptando_null():
+    r = asyncio.run(server.mcp.call_tool("datos_coordenadas", {"puntos": [[-78.5, -7.15]], "a_crs": None}))
+    texto = r[0].text if isinstance(r, list) else r[0][0].text
+    assert "\n" not in texto and '"lat":-7.15' in texto  # JSON en una línea
+
+
+def test_vista_previa_ligera(tmp_path):
+    from PIL import Image as PIL
+
+    png = tmp_path / "grande.png"
+    PIL.new("RGBA", (2400, 1600), (120, 60, 200, 255)).save(png)
+    img = server._imagen_ligera(str(png))
+    assert img._format == "jpeg"
+    with PIL.open(__import__("io").BytesIO(img.data)) as im:
+        assert max(im.size) == 1200
+    with PIL.open(__import__("io").BytesIO(server._imagen_ligera(str(png), nitida=True).data)) as im:
+        assert max(im.size) == 1600

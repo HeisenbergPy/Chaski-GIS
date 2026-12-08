@@ -484,7 +484,15 @@ def completar(
 
 
 def _completar_anthropic(prov, clave, modelo, sistema, mensajes, herramientas, b, vision, avisar, cancelado, timeout):
-    cuerpo = {"model": modelo, "max_tokens": 16000, "system": sistema, "messages": _a_anthropic(mensajes, vision)}
+    # Caché de instrucciones: herramientas + sistema llevan una marca fija y la conversación una automática que avanza
+    # sola. En cada vuelta del agente se relee lo ya enviado a ~1/10 del precio en vez de pagarlo entero.
+    cuerpo = {
+        "model": modelo,
+        "max_tokens": 16000,
+        "system": [{"type": "text", "text": sistema, "cache_control": {"type": "ephemeral"}}],
+        "messages": _a_anthropic(mensajes, vision),
+        "cache_control": {"type": "ephemeral"},
+    }
     if herramientas:
         cuerpo["tools"] = [{"name": h["name"], "description": h["description"], "input_schema": h["parameters"]} for h in herramientas]
     cab = _cabeceras(prov, clave)

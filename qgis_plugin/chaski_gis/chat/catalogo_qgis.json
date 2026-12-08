@@ -1,6 +1,6 @@
 {
  "generado_con": "scripts/catalogo_qgis.py",
- "instrucciones": "Chaski GIS by AndeanX v0.4.0. Conecta con QGIS, ArcGIS Pro, ArcMap, los datos de la PC y datos geográficos de la web.\nReglas: nunca sobrescribir datos del usuario (los resultados van a archivos nuevos); antes de unir tablas, usa\ndatos_comparar_claves; para datos que no tiene el usuario, busca primero con web_buscar_fuentes y ofrece opciones\n(fuente, resolución, fecha, licencia) antes de descargar; cita la fuente (cada descarga deja un *_fuente.txt).\nLas zonas (bbox) van en grados: [oeste, sur, este, norte]. Para el Perú, UTM 17S = EPSG:32717, 18S = 32718, 19S = 32719.\nDespués de cambiar algo en QGIS, usa qgis_ver_mapa para revisar el resultado. Las herramientas arcgis_* sirven para\nArcGIS Pro y ArcMap 10.x (parámetro programa; un .mxd siempre va a ArcMap).\nSi el usuario no sabe por dónde empezar, pide ideas o una recomendación: chaski_recomendar (paso a paso), chaski_ideas\n(proyectos) y chaski_consejo (clases, colores, escala, proyección, formatos). Ofrece opciones y recomienda una.\nSin QGIS ni ArcGIS abiertos también se puede trabajar: datos_* (geoprocesos, formatos, coordenadas, gráficos) y\nraster_* (pendiente, índices, perfiles, estadísticas).",
+ "instrucciones": "Chaski GIS by AndeanX v0.5.0. Conecta con QGIS, ArcGIS Pro, ArcMap, los datos de la PC y datos geográficos de la web.\nReglas: nunca sobrescribir datos del usuario (los resultados van a archivos nuevos); antes de unir tablas, usa\ndatos_comparar_claves; para datos que no tiene el usuario, busca primero con web_buscar_fuentes y ofrece opciones\n(fuente, resolución, fecha, licencia) antes de descargar; cita la fuente (cada descarga deja un *_fuente.txt).\nLas zonas (bbox) van en grados: [oeste, sur, este, norte]. Para el Perú, UTM 17S = EPSG:32717, 18S = 32718, 19S = 32719.\nDespués de cambiar algo en QGIS, usa qgis_ver_mapa para revisar el resultado. Las herramientas arcgis_* sirven para\nArcGIS Pro y ArcMap 10.x (parámetro programa; un .mxd siempre va a ArcMap).\nSi el usuario no sabe por dónde empezar, pide ideas o una recomendación: chaski_recomendar (paso a paso), chaski_ideas\n(proyectos) y chaski_consejo (clases, colores, escala, proyección, formatos). Ofrece opciones y recomienda una.\nSin QGIS ni ArcGIS abiertos también se puede trabajar: datos_* (geoprocesos, formatos, coordenadas, gráficos) y\nraster_* (pendiente, índices, perfiles, cuencas, interpolación).",
  "herramientas": [
   {
    "name": "qgis_estado",
@@ -8,7 +8,6 @@
    "description": "Proyecto abierto en QGIS: ruta, CRS, capas, layouts y extensión visible.",
    "inputSchema": {
     "properties": {},
-    "title": "qgis_estadoArguments",
     "type": "object"
    },
    "annotations": {
@@ -29,7 +28,6 @@
    "description": "Capas del proyecto de QGIS con tipo, fuente, CRS y cantidad de elementos.",
    "inputSchema": {
     "properties": {},
-    "title": "qgis_capasArguments",
     "type": "object"
    },
    "annotations": {
@@ -51,98 +49,33 @@
    "inputSchema": {
     "properties": {
      "ruta": {
-      "title": "Ruta",
       "type": "string"
      },
      "nombre": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Nombre"
+      "type": "string"
      },
      "capa": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Capa"
+      "type": "string"
      },
      "hoja": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Hoja"
+      "type": "string"
      },
      "x": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "X"
+      "type": "string"
      },
      "y": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Y"
+      "type": "string"
      },
      "crs": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Crs"
+      "type": "string"
      },
      "grupo": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Grupo"
+      "type": "string"
      }
     },
     "required": [
      "ruta"
     ],
-    "title": "qgis_cargarArguments",
     "type": "object"
    },
    "annotations": {
@@ -173,86 +106,30 @@
    "inputSchema": {
     "properties": {
      "tipo": {
-      "title": "Tipo",
       "type": "string"
      },
      "url": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Url"
+      "type": "string"
      },
      "capa": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Capa"
+      "type": "string"
      },
      "nombre": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Nombre"
+      "type": "string"
      },
      "crs": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Crs"
+      "type": "string"
      },
      "grupo": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Grupo"
+      "type": "string"
      },
      "zmax": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Zmax"
+      "type": "integer"
      }
     },
     "required": [
      "tipo"
     ],
-    "title": "qgis_cargar_servicioArguments",
     "type": "object"
    },
    "annotations": {
@@ -282,14 +159,12 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      }
     },
     "required": [
      "capa"
     ],
-    "title": "qgis_info_capaArguments",
     "type": "object"
    },
    "annotations": {
@@ -313,51 +188,29 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      },
      "limite": {
-      "default": 50,
-      "title": "Limite",
+      "default": 25,
       "type": "integer"
      },
      "filtro": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Filtro"
+      "type": "string"
      },
      "campos": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Campos"
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
      },
      "solo_seleccion": {
       "default": false,
-      "title": "Solo Seleccion",
       "type": "boolean"
      }
     },
     "required": [
      "capa"
     ],
-    "title": "qgis_atributosArguments",
     "type": "object"
    },
    "annotations": {
@@ -385,16 +238,13 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      },
      "campo": {
-      "title": "Campo",
       "type": "string"
      },
      "limite": {
       "default": 200,
-      "title": "Limite",
       "type": "integer"
      }
     },
@@ -402,7 +252,6 @@
      "capa",
      "campo"
     ],
-    "title": "qgis_valoresArguments",
     "type": "object"
    },
    "annotations": {
@@ -428,11 +277,9 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      },
      "expresion": {
-      "title": "Expresion",
       "type": "string"
      }
     },
@@ -440,7 +287,6 @@
      "capa",
      "expresion"
     ],
-    "title": "qgis_seleccionarArguments",
     "type": "object"
    },
    "annotations": {
@@ -465,50 +311,27 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      },
      "campo": {
-      "title": "Campo",
       "type": "string"
      },
      "expresion": {
-      "title": "Expresion",
       "type": "string"
      },
      "filtro": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Filtro"
+      "type": "string"
      },
      "tipo": {
       "default": "decimal",
-      "title": "Tipo",
       "type": "string"
      },
      "en_copia": {
       "default": true,
-      "title": "En Copia",
       "type": "boolean"
      },
      "ruta_copia": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Ruta Copia"
+      "type": "string"
      }
     },
     "required": [
@@ -516,7 +339,6 @@
      "campo",
      "expresion"
     ],
-    "title": "qgis_actualizar_campoArguments",
     "type": "object"
    },
    "annotations": {
@@ -546,19 +368,16 @@
    "inputSchema": {
     "properties": {
      "texto": {
-      "title": "Texto",
       "type": "string"
      },
      "limite": {
-      "default": 40,
-      "title": "Limite",
+      "default": 20,
       "type": "integer"
      }
     },
     "required": [
      "texto"
     ],
-    "title": "qgis_buscar_algoritmosArguments",
     "type": "object"
    },
    "annotations": {
@@ -583,14 +402,12 @@
    "inputSchema": {
     "properties": {
      "algoritmo": {
-      "title": "Algoritmo",
       "type": "string"
      }
     },
     "required": [
      "algoritmo"
     ],
-    "title": "qgis_ayuda_algoritmoArguments",
     "type": "object"
    },
    "annotations": {
@@ -614,37 +431,24 @@
    "inputSchema": {
     "properties": {
      "algoritmo": {
-      "title": "Algoritmo",
       "type": "string"
      },
      "parametros": {
       "additionalProperties": true,
-      "title": "Parametros",
       "type": "object"
      },
      "cargar": {
       "default": true,
-      "title": "Cargar",
       "type": "boolean"
      },
      "nombre": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Nombre"
+      "type": "string"
      }
     },
     "required": [
      "algoritmo",
      "parametros"
     ],
-    "title": "qgis_algoritmoArguments",
     "type": "object"
    },
    "annotations": {
@@ -671,172 +475,67 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      },
      "tipo": {
       "default": "simple",
-      "title": "Tipo",
       "type": "string"
      },
      "campo": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Campo"
+      "type": "string"
      },
      "color": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Color"
+      "type": "string"
      },
      "color_borde": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Color Borde"
+      "type": "string"
      },
      "grosor": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Grosor"
+      "type": "number"
      },
      "opacidad": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Opacidad"
+      "type": "number"
      },
      "rampa": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Rampa"
+      "type": "string"
      },
      "clases": {
       "default": 5,
-      "title": "Clases",
       "type": "integer"
      },
      "metodo": {
       "default": "jenks",
-      "title": "Metodo",
       "type": "string"
      },
      "cortes": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "number"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Cortes"
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
      },
      "colores": {
-      "anyOf": [
-       {
-        "additionalProperties": {
-         "type": "string"
-        },
-        "type": "object"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Colores"
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
      },
      "invertir": {
       "default": false,
-      "title": "Invertir",
       "type": "boolean"
      },
      "archivo_estilo": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Archivo Estilo"
+      "type": "string"
      },
      "forma": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Forma"
+      "type": "string"
      },
      "modo": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Modo"
+      "type": "string"
      }
     },
     "required": [
      "capa"
     ],
-    "title": "qgis_estiloArguments",
     "type": "object"
    },
    "annotations": {
@@ -875,48 +574,32 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      },
      "campo": {
-      "title": "Campo",
       "type": "string"
      },
      "tamano": {
       "default": 9,
-      "title": "Tamano",
       "type": "number"
      },
      "color": {
       "default": "#222222",
-      "title": "Color",
       "type": "string"
      },
      "halo": {
       "default": true,
-      "title": "Halo",
       "type": "boolean"
      },
      "activar": {
       "default": true,
-      "title": "Activar",
       "type": "boolean"
      },
      "letra": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Letra"
+      "type": "string"
      },
      "negrita": {
       "default": false,
-      "title": "Negrita",
       "type": "boolean"
      }
     },
@@ -924,7 +607,6 @@
      "capa",
      "campo"
     ],
-    "title": "qgis_etiquetasArguments",
     "type": "object"
    },
    "annotations": {
@@ -955,39 +637,19 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Capa"
+      "type": "string"
      },
      "bbox": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "number"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Bbox"
+      "items": {
+       "type": "number"
+      },
+      "type": "array"
      },
      "crs": {
       "default": "EPSG:4326",
-      "title": "Crs",
       "type": "string"
      }
     },
-    "title": "qgis_zoomArguments",
     "type": "object"
    },
    "annotations": {
@@ -1013,67 +675,28 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      },
      "visible": {
-      "anyOf": [
-       {
-        "type": "boolean"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Visible"
+      "type": "boolean"
      },
      "posicion": {
-      "anyOf": [
-       {
-        "type": "integer"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Posicion"
+      "type": "integer"
      },
      "quitar": {
       "default": false,
-      "title": "Quitar",
       "type": "boolean"
      },
      "renombrar": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Renombrar"
+      "type": "string"
      },
      "grupo": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Grupo"
+      "type": "string"
      }
     },
     "required": [
      "capa"
     ],
-    "title": "qgis_organizarArguments",
     "type": "object"
    },
    "annotations": {
@@ -1102,33 +725,20 @@
    "inputSchema": {
     "properties": {
      "capa": {
-      "title": "Capa",
       "type": "string"
      },
      "ruta": {
-      "title": "Ruta",
       "type": "string"
      },
      "crs": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Crs"
+      "type": "string"
      },
      "solo_seleccion": {
       "default": false,
-      "title": "Solo Seleccion",
       "type": "boolean"
      },
      "cargar": {
       "default": true,
-      "title": "Cargar",
       "type": "boolean"
      }
     },
@@ -1136,7 +746,6 @@
      "capa",
      "ruta"
     ],
-    "title": "qgis_guardar_capaArguments",
     "type": "object"
    },
    "annotations": {
@@ -1160,16 +769,18 @@
   {
    "name": "qgis_ver_mapa",
    "title": "QGIS: ver el mapa",
-   "description": "Captura el mapa visible en QGIS para revisarlo.",
+   "description": "Captura el mapa visible en QGIS para revisarlo (nitida=True solo si hay que leer textos pequeños).",
    "inputSchema": {
     "properties": {
      "ancho": {
-      "default": 1400,
-      "title": "Ancho",
+      "default": 1200,
       "type": "integer"
+     },
+     "nitida": {
+      "default": false,
+      "type": "boolean"
      }
     },
-    "title": "qgis_ver_mapaArguments",
     "type": "object"
    },
    "annotations": {
@@ -1195,152 +806,65 @@
    "inputSchema": {
     "properties": {
      "nombre": {
-      "title": "Nombre",
       "type": "string"
      },
      "titulo": {
-      "title": "Titulo",
       "type": "string"
      },
      "capa_extension": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Capa Extension"
+      "type": "string"
      },
      "tamano": {
       "default": "A4",
-      "title": "Tamano",
       "type": "string"
      },
      "orientacion": {
       "default": "horizontal",
-      "title": "Orientacion",
       "type": "string"
      },
      "subtitulo": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Subtitulo"
+      "type": "string"
      },
      "autor": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Autor"
+      "type": "string"
      },
      "fuente": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Fuente"
+      "type": "string"
      },
      "plantilla": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Plantilla"
+      "type": "string"
      },
      "leyenda": {
-      "anyOf": [
-       {
-        "items": {
-         "type": "string"
-        },
-        "type": "array"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Leyenda"
+      "items": {
+       "type": "string"
+      },
+      "type": "array"
      },
      "grilla": {
       "default": true,
-      "title": "Grilla",
       "type": "boolean"
      },
      "escala": {
-      "anyOf": [
-       {
-        "type": "number"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Escala"
+      "type": "number"
      },
      "marcos": {
-      "anyOf": [
-       {
-        "additionalProperties": {
-         "additionalProperties": true,
-         "type": "object"
-        },
-        "type": "object"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Marcos"
+      "additionalProperties": {
+       "additionalProperties": true,
+       "type": "object"
+      },
+      "type": "object"
      },
      "textos": {
-      "anyOf": [
-       {
-        "additionalProperties": {
-         "type": "string"
-        },
-        "type": "object"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Textos"
+      "additionalProperties": {
+       "type": "string"
+      },
+      "type": "object"
      }
     },
     "required": [
      "nombre",
      "titulo"
     ],
-    "title": "qgis_crear_layoutArguments",
     "type": "object"
    },
    "annotations": {
@@ -1377,16 +901,13 @@
    "inputSchema": {
     "properties": {
      "nombre": {
-      "title": "Nombre",
       "type": "string"
      },
      "ruta": {
-      "title": "Ruta",
       "type": "string"
      },
      "dpi": {
       "default": 300,
-      "title": "Dpi",
       "type": "integer"
      }
     },
@@ -1394,7 +915,6 @@
      "nombre",
      "ruta"
     ],
-    "title": "qgis_exportar_layoutArguments",
     "type": "object"
    },
    "annotations": {
@@ -1416,23 +936,24 @@
   {
    "name": "qgis_ver_layout",
    "title": "QGIS: ver layout",
-   "description": "Vista previa de un layout como imagen, para revisarlo antes de exportarlo.",
+   "description": "Vista previa de un layout como imagen, para revisarlo antes de exportarlo (nitida=True para leer textos chicos).",
    "inputSchema": {
     "properties": {
      "nombre": {
-      "title": "Nombre",
       "type": "string"
      },
      "dpi": {
       "default": 60,
-      "title": "Dpi",
       "type": "integer"
+     },
+     "nitida": {
+      "default": false,
+      "type": "boolean"
      }
     },
     "required": [
      "nombre"
     ],
-    "title": "qgis_ver_layoutArguments",
     "type": "object"
    },
    "annotations": {
@@ -1460,14 +981,12 @@
    "inputSchema": {
     "properties": {
      "nombre": {
-      "title": "Nombre",
       "type": "string"
      }
     },
     "required": [
      "nombre"
     ],
-    "title": "qgis_abrir_layoutArguments",
     "type": "object"
    },
    "annotations": {
@@ -1491,55 +1010,25 @@
    "inputSchema": {
     "properties": {
      "accion": {
-      "title": "Accion",
       "type": "string"
      },
      "ruta": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Ruta"
+      "type": "string"
      },
      "forzar": {
       "default": false,
-      "title": "Forzar",
       "type": "boolean"
      },
      "crs": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Crs"
+      "type": "string"
      },
      "color": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "default": null,
-      "title": "Color"
+      "type": "string"
      }
     },
     "required": [
      "accion"
     ],
-    "title": "qgis_proyectoArguments",
     "type": "object"
    },
    "annotations": {
@@ -1567,14 +1056,12 @@
    "inputSchema": {
     "properties": {
      "codigo": {
-      "title": "Codigo",
       "type": "string"
      }
     },
     "required": [
      "codigo"
     ],
-    "title": "qgis_pythonArguments",
     "type": "object"
    },
    "annotations": {

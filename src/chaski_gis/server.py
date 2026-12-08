@@ -4,7 +4,8 @@ Herramientas agrupadas por prefijo:
   chaski_*  asesor y estado: recomendaciones paso a paso, ideas de proyectos, consejos de cartografía, diagnóstico
   datos_*   tus archivos (SHP, GPKG, GDB, KML, GPX, Excel, CSV): explorar, leer, unir, geoprocesos, convertir, coordenadas,
             estadísticas y gráficos
-  raster_*  rasters sin abrir programas: terreno, índices espectrales, recorte, reclasificación, zonas y perfiles
+  raster_*  rasters sin abrir programas: terreno, índices, recorte, reclasificación, zonas, perfiles, cuencas e
+            interpolación
   web_*     datos de internet: catálogo, servicios del Perú (INGEMMET, IGN, ANA...), Sentinel-2, DEM, OSM, descargas
   qgis_*    QGIS abierto, en vivo (requiere el complemento Chaski GIS activo)
   arcgis_*  ArcGIS Pro (arcpy.mp) y ArcMap 10.x (arcpy.mapping): geoprocesamiento, proyectos .aprx/.mxd y layouts,
@@ -22,9 +23,9 @@ from typing import Any
 from mcp.server.fastmcp import FastMCP, Image
 from mcp.types import Icon
 
-from . import CREDITO, __version__, analisis, asesor, locales, puentes, raster, seccion, web
+from . import CREDITO, __version__, analisis, asesor, hidro, interpolacion, locales, puentes, raster, seccion, web
 from .config import carpeta_descargas, conexion_qgis, perfil_estilo
-from .nucleo import ARCHIVO_LOG, carpetas_permitidas, registrador
+from .nucleo import ARCHIVO_LOG, carpetas_permitidas, compactar, registrador
 
 INSTRUCCIONES = f"""{CREDITO} v{__version__}. Conecta con QGIS, ArcGIS Pro, ArcMap, los datos de la PC y datos geográficos de la web.
 Reglas: nunca sobrescribir datos del usuario (los resultados van a archivos nuevos); antes de unir tablas, usa
@@ -36,7 +37,7 @@ ArcGIS Pro y ArcMap 10.x (parámetro programa; un .mxd siempre va a ArcMap).
 Si el usuario no sabe por dónde empezar, pide ideas o una recomendación: chaski_recomendar (paso a paso), chaski_ideas
 (proyectos) y chaski_consejo (clases, colores, escala, proyección, formatos). Ofrece opciones y recomienda una.
 Sin QGIS ni ArcGIS abiertos también se puede trabajar: datos_* (geoprocesos, formatos, coordenadas, gráficos) y
-raster_* (pendiente, índices, perfiles, estadísticas)."""
+raster_* (pendiente, índices, perfiles, cuencas, interpolación)."""
 
 
 def _icono() -> list[Icon]:
@@ -52,6 +53,29 @@ herramienta = registrador(mcp)
 
 def _tmp_png(nombre: str) -> str:
     return str(Path(tempfile.gettempdir()) / f"chaski_{nombre}_{os.getpid()}.png")
+
+
+def _imagen_ligera(ruta: str, nitida: bool = False) -> Image:
+    """Vista previa para el modelo: JPEG de 1200 px de lado mayor (1600 si nitida). Un PNG de 1800 px ocupa unas
+    4 veces más tokens y el modelo lo achica igual; para revisar un mapa basta con esto."""
+    import io
+
+    from PIL import Image as PIL
+
+    with PIL.open(ruta) as im:
+        im.load()
+        if im.mode in ("RGBA", "LA", "P"):
+            im = im.convert("RGBA")
+            fondo = PIL.new("RGB", im.size, "white")
+            fondo.paste(im, mask=im.getchannel("A"))
+            im = fondo
+        else:
+            im = im.convert("RGB")
+        lado = 1600 if nitida else 1200
+        im.thumbnail((lado, lado), PIL.LANCZOS)
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=82, optimize=True)
+    return Image(data=b.getvalue(), format="jpeg")
 
 
 # ================================================================================================== general
@@ -454,6 +478,41 @@ def raster_perfil(
     return raster.perfil(dem, puntos, crs, ruta_linea, muestras, geologia, campo_geologia, exageracion, titulo, salida)
 
 
+@herramienta("Cuenca y red de drenaje", "crea")
+def raster_cuenca(
+    dem: str,
+    salida_xy: list[float] | None = None,
+    crs_punto: str = "EPSG:4326",
+    umbral_km2: float | None = None,
+    radio_ajuste_m: float = 300.0,
+    carpeta: str | None = None,
+) -> dict:
+    """Cuenca desde el punto de salida [x, y] (en crs_punto; se ajusta al cauce más cercano): relleno, D8, acumulación,
+    red de drenaje con orden de Strahler (GPKG), figura y morfometría (área, Kc, Kf, relieve, densidad de drenaje,
+    integral hipsométrica). Sin punto: solo la red."""
+    return hidro.cuenca(dem, salida_xy, crs_punto, umbral_km2, radio_ajuste_m, carpeta)
+
+
+@herramienta("Interpolar puntos (IDW o kriging)", "crea")
+def raster_interpolar(
+    ruta: str,
+    campo: str,
+    metodo: str = "kriging",
+    celda: float | None = None,
+    vecinos: int | None = None,
+    potencia: float = 2.0,
+    modelo: str = "auto",
+    log: bool | None = None,
+    mascara: str | None = None,
+    capa: str | None = None,
+    salida: str | None = None,
+) -> dict:
+    """Superficie desde puntos: kriging ordinario (semivariograma auto, esferico, exponencial o gaussiano) o idw.
+    Da validación cruzada (RMSE, R²) para comparar métodos, desviación del kriging y figura. log=None decide log10 por
+    el sesgo; '<LD' vale LD/2. Recorta a la envolvente de los puntos o a mascara."""
+    return interpolacion.interpolar(ruta, campo, metodo, celda, vecinos, potencia, modelo, log, mascara, capa, salida)
+
+
 @herramienta("Sección geológica A-A'", "crea")
 def raster_seccion_geologica(
     dem: str,
@@ -675,7 +734,7 @@ def qgis_info_capa(capa: str) -> dict:
 
 @herramienta("QGIS: tabla de atributos", "lee")
 def qgis_atributos(
-    capa: str, limite: int = 50, filtro: str | None = None, campos: list[str] | None = None, solo_seleccion: bool = False
+    capa: str, limite: int = 25, filtro: str | None = None, campos: list[str] | None = None, solo_seleccion: bool = False
 ) -> dict:
     """Lee la tabla de atributos (con filtro opcional en expresión QGIS, p. ej. "area_ha" > 10)."""
     return puentes.qgis("atributos", capa=capa, limite=limite, filtro=filtro, campos=campos, solo_seleccion=solo_seleccion)
@@ -710,7 +769,7 @@ def qgis_actualizar_campo(
 
 
 @herramienta("QGIS: buscar algoritmos", "lee")
-def qgis_buscar_algoritmos(texto: str, limite: int = 40) -> list:
+def qgis_buscar_algoritmos(texto: str, limite: int = 20) -> list:
     """Busca entre todos los algoritmos de Processing (QGIS, GDAL, GRASS, SAGA...) por palabras."""
     return puentes.qgis("buscar_algoritmos", texto=texto, limite=limite)
 
@@ -818,10 +877,10 @@ def qgis_guardar_capa(capa: str, ruta: str, crs: str | None = None, solo_selecci
 
 
 @herramienta("QGIS: ver el mapa", "lee")
-def qgis_ver_mapa(ancho: int = 1400) -> Image:
-    """Captura el mapa visible en QGIS para revisarlo."""
+def qgis_ver_mapa(ancho: int = 1200, nitida: bool = False) -> Image:
+    """Captura el mapa visible en QGIS para revisarlo (nitida=True solo si hay que leer textos pequeños)."""
     r = puentes.qgis("exportar_vista", ruta=_tmp_png("mapa"), ancho=ancho)
-    return Image(path=r["guardado"])
+    return _imagen_ligera(r["guardado"], nitida)
 
 
 def _plantilla(nombre: str | None, ext: str) -> str | None:
@@ -889,10 +948,10 @@ def qgis_exportar_layout(nombre: str, ruta: str, dpi: int = 300) -> dict:
 
 
 @herramienta("QGIS: ver layout", "lee")
-def qgis_ver_layout(nombre: str, dpi: int = 60) -> Image:
-    """Vista previa de un layout como imagen, para revisarlo antes de exportarlo."""
+def qgis_ver_layout(nombre: str, dpi: int = 60, nitida: bool = False) -> Image:
+    """Vista previa de un layout como imagen, para revisarlo antes de exportarlo (nitida=True para leer textos chicos)."""
     r = puentes.qgis("exportar_layout", nombre=nombre, ruta=_tmp_png("layout"), dpi=dpi, sobrescribir=True)
-    return Image(path=r["guardado"])
+    return _imagen_ligera(r["guardado"], nitida)
 
 
 @herramienta("QGIS: abrir layout en el diseñador", "lee")
@@ -991,13 +1050,14 @@ def arcgis_exportar_layout(aprx: str, salida: str, layout: str | None = None, dp
 
 
 @herramienta("ArcGIS: ver layout", "lee")
-def arcgis_ver_layout(aprx: str, layout: str | None = None, programa: str | None = None) -> Image:
-    """Vista previa (PNG a 110 ppp) de un layout de .aprx o de la página de un .mxd, para revisarlo en el chat."""
+def arcgis_ver_layout(aprx: str, layout: str | None = None, programa: str | None = None, nitida: bool = False) -> Image:
+    """Vista previa de un layout de .aprx o de la página de un .mxd, para revisarlo en el chat (nitida=True para leer
+    textos chicos)."""
     destino = _tmp_png("arcgis_layout")
     if os.path.exists(destino):
         os.remove(destino)
     r = puentes.arcgis("exportar_layout", aprx=aprx, layout=layout, salida=destino, dpi=110, programa=programa)
-    return Image(path=r["guardado"])
+    return _imagen_ligera(r["guardado"], nitida)
 
 
 @herramienta("ArcGIS Pro: crear proyecto", "crea")
@@ -1163,7 +1223,8 @@ GUIA = """# Guía rápida de Chaski GIS by AndeanX
 - ArcGIS: las herramientas arcgis_* sirven para Pro y ArcMap 10.x (un .mxd siempre va a ArcMap).
 - Asesor: chaski_recomendar (paso a paso de un trabajo), chaski_ideas (proyectos) y chaski_consejo (decisiones).
 - Sin programas abiertos: datos_geoproceso, datos_convertir (KML, KMZ, GPX, DXF), datos_coordenadas, datos_grafico,
-  raster_terreno, raster_indice, raster_reclasificar, raster_estadisticas, raster_perfil y raster_seccion_geologica.
+  raster_terreno, raster_indice, raster_reclasificar, raster_estadisticas, raster_perfil, raster_seccion_geologica,
+  raster_cuenca y raster_interpolar.
 """
 
 
@@ -1239,6 +1300,9 @@ def receta_perfil(zona: str, puntos: str = "") -> str:
 2. Si no te doy puntos, propón un corte que cruce las unidades principales y pregúntame.
 3. Corre raster_perfil con la geología y su campo de unidad; dime la exageración vertical usada.
 4. Dame el gráfico, la tabla de tramos (unidad, desde, hasta) y la línea A-A' para el mapa."""
+
+
+compactar(mcp)  # al final: todas las herramientas ya están registradas
 
 
 def main():

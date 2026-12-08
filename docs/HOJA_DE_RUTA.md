@@ -27,12 +27,16 @@
 - chaski-gis configurar (Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor, VS Code, Windsurf, LM Studio),
   transporte HTTP local y filtro de grupos de herramientas (CHASKI_GRUPOS).
 
+## Hecho (v0.4 y v0.5, diciembre de 2026)
+- Chat en ArcGIS Pro y ArcMap con el mismo motor del chat de QGIS e indicador de uso de tokens.
+- Ahorro de tokens: esquemas y resultados compactos, vistas previas en JPEG y caché de instrucciones con Claude por API.
+- Cuencas sin programas abiertos (relleno Priority-Flood, D8, acumulación, orden de Strahler y morfometría).
+- Interpolación sin programas abiertos: IDW y kriging ordinario con semivariograma y validación cruzada.
+
 ## Siguiente
 - Chat: respuestas en vivo (streaming), adjuntar imágenes y archivos desde el panel, historial de conversaciones.
 - Puntos de restauración del proyecto de QGIS antes de cada cambio del agente.
 - Varias instancias de QGIS abiertas a la vez.
-- Cuencas sin programas abiertos (relleno de depresiones, dirección y acumulación de flujo).
-- Interpolación (IDW y kriging) sin programas abiertos.
 - ArcGIS Pro: complemento .NET para controlar el mapa abierto.
 - Más fuentes: CHIRPS y GPM por API, Landsat firmado, Sentinel-1, MapBiomas Perú y más servicios de GEOCATMIN.
 - Instalador de un clic, publicación en el repositorio oficial de complementos de QGIS y en PyPI.
