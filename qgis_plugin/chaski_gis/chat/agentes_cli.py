@@ -30,15 +30,17 @@ class ErrorAgente(RuntimeError):
 
 
 class AgenteCLI:
-    def __init__(self, tipo: str, ejecutable: str, servidor: dict, eventos, modelo: str = ""):
+    def __init__(self, tipo: str, ejecutable: str, servidor: dict, eventos, modelo: str = "", reglas: str | None = None, carpeta=None):
         if tipo not in AGENTES_CLI:
             raise ErrorAgente(f"Agente desconocido: {tipo}")
         self.tipo, self.exe, self.servidor, self.eventos, self.modelo = tipo, ejecutable, servidor, eventos, modelo
+        # los agentes de terminal ya tienen todas las herramientas: sin la línea de activar grupos
+        self.reglas = "\n".join(x for x in (reglas or REGLAS).splitlines() if "chaski_activar_herramientas" not in x)
         self.sesion: str | None = None
         self.proc: subprocess.Popen | None = None
         self._cancelado = False
         self.ocupado = False
-        self.carpeta = CARPETA / "agentes" / tipo
+        self.carpeta = (carpeta or CARPETA / "agentes") / tipo
         self.carpeta.mkdir(parents=True, exist_ok=True)
 
     # ----------------------------------------------------------------------------------------------- público
@@ -94,7 +96,7 @@ class AgenteCLI:
             "--tools",
             "",
             "--append-system-prompt",
-            REGLAS,
+            self.reglas,
         ]
         if self.modelo:
             a += ["--model", self.modelo]
@@ -114,7 +116,7 @@ class AgenteCLI:
             f"mcp_servers.{NOMBRE_MCP}.tool_timeout_sec": "1800",
             "sandbox_mode": '"read-only"',  # el agente no ejecuta comandos que cambien la PC: trabaja con Chaski GIS
             "approval_policy": '"never"',
-            "developer_instructions": json.dumps(REGLAS, ensure_ascii=False),
+            "developer_instructions": json.dumps(self.reglas, ensure_ascii=False),
         }
         a += ["--json", "--skip-git-repo-check"]
         for k, v in ajustes.items():
@@ -133,7 +135,7 @@ class AgenteCLI:
             "excludeTools": ["run_shell_command", "write_file", "replace"],
         }
         (ajustes / "settings.json").write_text(json.dumps(conf, ensure_ascii=False, indent=2), encoding="utf-8")
-        (self.carpeta / "GEMINI.md").write_text(REGLAS, encoding="utf-8")
+        (self.carpeta / "GEMINI.md").write_text(self.reglas, encoding="utf-8")
         a = [self.exe, "--output-format", "stream-json", "--allowed-mcp-server-names", NOMBRE_MCP]
         if self.modelo:
             a += ["-m", self.modelo]

@@ -1,5 +1,29 @@
 # Novedades de Chaski GIS by AndeanX
 
+## 0.4.0 (diciembre de 2026)
+
+**Instalar en ArcGIS:** descarga `chaski_gis_arcgis_v0.4.0.zip`, descomprímelo en una carpeta fija y agrega
+`Chaski GIS.pyt` como caja de herramientas (las instrucciones van en `LEEME.txt`). El complemento de QGIS sigue en
+`chaski_gis_qgis_v0.4.0.zip`.
+
+### Chat en ArcGIS Pro y ArcMap
+- Nueva caja de herramientas `Chaski GIS.pyt` con la herramienta *Abrir chat de Chaski GIS*. Abre una ventana al
+  costado de la pantalla con el mismo chat del complemento de QGIS: los mismos agentes (Claude Code, Codex, Gemini
+  CLI y proveedores por API), el tema negro y el indicador de uso de tokens.
+- Al pulsarla, la herramienta lee el proyecto abierto (mapa activo, capas con su origen, sistema de coordenadas y
+  layouts) y se lo pasa al chat. Si la ventana ya está abierta, solo actualiza el proyecto.
+- El chat trabaja con las herramientas `arcgis_*`, `datos_*`, `raster_*` y `web_*` sobre la versión guardada del
+  proyecto y deja los cambios en una copia `_chaski`. Los archivos que produce aparecen con los botones *Abrir* y
+  *Carpeta*, y las vistas previas del layout se amplían con un clic.
+- Funciona en ArcGIS Pro 3.x y en ArcMap 10.x; en los dos casos la ventana corre con el Python de ArcGIS Pro. La
+  primera vez reutiliza el agente, los modelos y las claves ya configurados en el chat de QGIS.
+- La ventana usa Microsoft Edge (o Chrome) en modo aplicación y un servidor que solo escucha en la propia PC, con una
+  clave por sesión. Se cierra sola tras 15 minutos sin uso.
+
+### Motor del chat
+- `Agente` y `AgenteCLI` aceptan reglas, grupos de herramientas y contexto propios, para usar el mismo motor fuera
+  de QGIS.
+
 ## 0.3.3 (diciembre de 2026)
 
 **Instalar el complemento de QGIS:** descarga `chaski_gis_qgis_v0.3.3.zip` de esta página y, en QGIS, entra a

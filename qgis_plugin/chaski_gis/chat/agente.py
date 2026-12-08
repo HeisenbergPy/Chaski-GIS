@@ -48,13 +48,18 @@ class Agente:
         vision: bool = True,
         contexto: bool = True,
         max_pasos: int = 30,
+        reglas: str | None = None,  # otras reglas (p. ej. las de la ventana de ArcGIS)
+        grupos: tuple | None = None,  # grupos de herramientas activos al inicio en el modo ligero
+        nota_contexto=None,  # función que describe el proyecto abierto (por defecto, el de QGIS)
     ):
         self.proveedor, self.modelo, self.fuente = proveedor, modelo, fuente
+        self.reglas, self.grupos = reglas or REGLAS, tuple(grupos or H.LIGERO)
+        self.nota_contexto = nota_contexto or H.contexto_qgis
         self.eventos, self.clave, self.base = eventos, clave, base
         self.modo, self.permisos, self.aprobar = modo, permisos, aprobar
         self.vision, self.contexto, self.max_pasos = vision, contexto, max_pasos
         self.historial: list[dict] = []
-        self.activos: set[str] = set(H.LIGERO)
+        self.activos: set[str] = set(self.grupos)
         self.permitidas_sesion: set[str] = set()
         self.probados: set[str] = set()  # modelos que fallaron en esta sesión
         self._cancelar = threading.Event()
@@ -69,7 +74,7 @@ class Agente:
 
     def reiniciar(self):
         self.historial.clear()
-        self.activos = set(H.LIGERO)
+        self.activos = set(self.grupos)
 
     def enviar(self, texto: str, imagenes: list[dict] | None = None):
         """Procesa un mensaje del usuario hasta la respuesta final. Pensado para correr en un hilo."""
@@ -78,7 +83,7 @@ class Agente:
         uso_total: dict = {}
         try:
             self.fuente.iniciar(lambda t: self._ev("estado", texto=t))
-            nota = H.contexto_qgis() if self.contexto else ""
+            nota = self.nota_contexto() if self.contexto else ""
             contenido = f"{texto}\n\n[Contexto actual] {nota}" if nota else texto
             self.historial.append({"role": "user", "content": contenido, "imagenes": imagenes or []})
             for paso in range(self.max_pasos):
@@ -187,7 +192,7 @@ class Agente:
             pass  # la interfaz nunca debe tumbar al agente
 
     def _sistema(self) -> str:
-        partes = [REGLAS]
+        partes = [self.reglas]
         if self.fuente.instrucciones:
             partes.append("Guía de Chaski GIS:\n" + self.fuente.instrucciones)
         if not self.fuente.completo:

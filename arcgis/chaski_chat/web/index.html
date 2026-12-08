@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chaski GIS · ArcGIS</title>
+<link rel="icon" href="/icono.png">
+<style>
+/* Chaski GIS by AndeanX. Ventana de chat para ArcGIS Pro y ArcMap: negro con degradados y el morado de AndeanX. */
+:root {
+  --fondo: #08080b; --fondo-alto: #14111d; --sup: #100f15; --sup-alta: #17151f;
+  --borde: #25222f; --borde-suave: #1b1924; --tinta: #edebf4; --suave: #8d899b; --tenue: #5f5b6d;
+  --acento: #ab8dff; --morado: #7c3aed; --morado2: #4c22c0; --ok: #3ddc97; --rojo: #f87171; --rojo2: #b42323;
+  --ambar: #fbbf24; --plan: #2dd4bf; --plan2: #0f8f9c; --velo: rgba(255,255,255,.028); --velo2: rgba(255,255,255,.055);
+  --pista: rgba(255,255,255,.09); --radio: 16px;
+  --letra: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --mono: "Cascadia Code", Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font: 13px/1.5 var(--letra); color: var(--tinta); overflow: hidden;
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(124,58,237,.20), transparent 55%),
+    radial-gradient(90% 50% at 100% 100%, rgba(45,212,191,.06), transparent 60%),
+    linear-gradient(180deg, var(--fondo-alto) 0%, var(--fondo) 38%, var(--fondo) 100%);
+  display: flex; flex-direction: column;
+}
+::selection { background: var(--morado); color: #fff; }
+button, select, input, textarea { font: inherit; color: inherit; }
+a { color: var(--acento); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* ------------------------------------------------------------------ cabecera */
+header {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px;
+  background: linear-gradient(90deg, rgba(124,58,237,.16), transparent 60%);
+  border-bottom: 1px solid var(--borde-suave); backdrop-filter: blur(14px); position: relative; z-index: 5;
+}
+header img { width: 30px; height: 30px; filter: drop-shadow(0 0 10px rgba(124,58,237,.45)); }
+.marca { line-height: 1.1; }
+.marca b { font-size: 15px; letter-spacing: .2px; }
+.marca b span { color: var(--acento); }
+.marca small { display: block; font-size: 9px; letter-spacing: 2px; color: var(--tenue); margin-top: 3px; }
+.espacio { flex: 1; }
+.proyecto {
+  display: flex; align-items: center; gap: 6px; max-width: 150px; padding: 4px 10px; border-radius: 999px;
+  background: var(--velo); border: 1px solid var(--borde); font-size: 11px; color: var(--suave); cursor: default;
+}
+.proyecto i { width: 7px; height: 7px; border-radius: 50%; background: var(--tenue); flex: none; }
+.proyecto.vivo i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.proyecto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.icono {
+  width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; border: none;
+  background: transparent; color: var(--suave); cursor: pointer; transition: background .15s, color .15s;
+}
+.icono:hover { background: var(--velo2); color: var(--tinta); }
+.icono svg { width: 18px; height: 18px; }
+
+/* anillo de uso */
+.anillo { width: 42px; height: 42px; position: relative; cursor: pointer; flex: none; }
+.anillo svg { width: 42px; height: 42px; transform: rotate(-90deg); }
+.anillo circle { fill: none; stroke-linecap: round; transition: stroke-dasharray .6s ease; }
+.anillo .num {
+  position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 700; color: var(--tinta);
+}
+.anillo .num.medio { color: var(--ambar); } .anillo .num.bajo { color: var(--rojo); } .anillo .num.nada { color: var(--tenue); }
+
+/* barra de agente y modelo */
+.barra { display: flex; gap: 6px; padding: 9px 12px 6px; }
+.campo {
+  position: relative; flex: 1; min-width: 0;
+}
+.campo select, .campo input {
+  width: 100%; appearance: none; background: var(--sup); border: 1px solid var(--borde); border-radius: 10px;
+  padding: 7px 28px 7px 10px; outline: none; transition: border-color .15s, box-shadow .15s; text-overflow: ellipsis;
+}
+.campo select:hover, .campo input:hover, .campo select:focus, .campo input:focus { border-color: var(--morado); }
+.campo::after {
+  content: ""; position: absolute; right: 11px; top: 50%; width: 6px; height: 6px; margin-top: -5px; pointer-events: none;
+  border-right: 1.6px solid var(--suave); border-bottom: 1.6px solid var(--suave); transform: rotate(45deg);
+}
+select option, select optgroup { background: var(--sup-alta); color: var(--tinta); }
+
+/* ------------------------------------------------------------------ conversación */
+main { flex: 1; overflow-y: auto; padding: 10px 12px 6px; scroll-behavior: smooth; }
+main::-webkit-scrollbar { width: 8px; } main::-webkit-scrollbar-thumb { background: var(--pista); border-radius: 4px; }
+main::-webkit-scrollbar-thumb:hover { background: var(--tenue); }
+.mensajes { display: flex; flex-direction: column; gap: 10px; }
+
+.bienvenida {
+  border: 1px solid var(--borde); border-radius: 18px; padding: 18px 16px 14px; position: relative; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(124,58,237,.28), transparent 62%), var(--sup);
+  animation: entrar .5s ease both;
+}
+.bienvenida img { width: 46px; height: 46px; filter: drop-shadow(0 0 16px rgba(124,58,237,.55)); }
+.bienvenida h1 { font-size: 18px; margin: 8px 0 4px; letter-spacing: -.2px; }
+.bienvenida p { color: var(--suave); font-size: 12px; margin: 0 0 12px; }
+.ejemplo {
+  display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; cursor: pointer; margin-top: 6px;
+  background: var(--velo); border: 1px solid var(--borde-suave); border-radius: 12px; padding: 8px 11px;
+  transition: border-color .15s, background .15s, transform .15s;
+}
+.ejemplo:hover { border-color: var(--morado); background: var(--velo2); transform: translateY(-1px); }
+.ejemplo b { flex: none; width: 76px; font-size: 9px; letter-spacing: 1.2px; color: var(--acento); }
+.ejemplo span { font-size: 12px; }
+.consejo {
+  margin-top: 12px; font-size: 11px; color: var(--suave); display: flex; gap: 8px; align-items: flex-start;
+  border-top: 1px solid var(--borde-suave); padding-top: 10px;
+}
+.consejo svg { flex: none; width: 15px; height: 15px; color: var(--acento); margin-top: 1px; }
+
+.usuario {
+  align-self: flex-end; max-width: 86%; padding: 9px 13px; border-radius: 16px 16px 5px 16px; color: #fff;
+  background: linear-gradient(135deg, var(--morado), var(--morado2)); white-space: pre-wrap; word-wrap: break-word;
+  box-shadow: 0 6px 22px rgba(76,34,192,.28); animation: entrar .25s ease both;
+}
+.agente {
+  border: 1px solid var(--borde-suave); border-radius: 5px 16px 16px 16px; padding: 10px 13px 11px;
+  background: linear-gradient(180deg, var(--sup-alta), var(--sup)); animation: entrar .25s ease both;
+}
+.quien { font-size: 10px; font-weight: 700; letter-spacing: 2px; color: var(--suave); margin-bottom: 4px; }
+.quien::before { content: "◆"; color: var(--acento); font-size: 8px; margin-right: 6px; }
+.md p { margin: 0 0 7px; } .md p:last-child { margin-bottom: 0; }
+.md ul, .md ol { margin: 4px 0 8px; padding-left: 20px; } .md li { margin: 2px 0; }
+.md h3, .md h4 { margin: 8px 0 4px; font-size: 13.5px; }
+.md code { font-family: var(--mono); font-size: 11.5px; background: var(--velo2); padding: 1px 5px; border-radius: 5px; }
+.md pre { background: #0b0a0f; border: 1px solid var(--borde-suave); border-radius: 10px; padding: 9px 11px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md table { border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.md th, .md td { border: 1px solid var(--borde); padding: 3px 8px; }
+
+.herramienta {
+  border: 1px solid var(--borde-suave); border-radius: 12px; background: var(--velo); overflow: hidden; animation: entrar .2s ease both;
+}
+.herramienta.fallo { border-color: rgba(248,113,113,.6); }
+.h-cab { display: flex; align-items: center; gap: 9px; padding: 7px 10px; cursor: pointer; }
+.h-cab:hover { background: var(--velo2); }
+.marca-h { width: 16px; height: 16px; flex: none; display: grid; place-items: center; }
+.girando { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--pista); border-top-color: var(--ambar); animation: girar .8s linear infinite; }
+.h-texto { flex: 1; min-width: 0; }
+.h-nombre { font-family: var(--mono); font-size: 11.5px; font-weight: 600; }
+.h-args { font-family: var(--mono); font-size: 10.5px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.h-tiempo { font-size: 10px; color: var(--tenue); }
+.h-flecha { color: var(--tenue); transition: transform .15s; font-size: 10px; }
+.herramienta.abierta .h-flecha { transform: rotate(90deg); }
+.h-detalle {
+  display: none; margin: 0 10px 9px; background: #0b0a0f; border: 1px solid var(--borde-suave); border-radius: 8px;
+  padding: 8px 10px; font: 10.5px/1.45 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; color: var(--suave);
+}
+.herramienta.abierta .h-detalle { display: block; }
+.archivos { display: flex; flex-direction: column; gap: 5px; padding: 0 10px 9px; }
+.archivo {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-radius: 9px;
+  background: rgba(124,58,237,.08); border: 1px solid rgba(124,58,237,.25);
+}
+.archivo .nombre { flex: 1; min-width: 0; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.archivo .ext { font-size: 9px; font-weight: 700; letter-spacing: 1px; color: var(--acento); flex: none; }
+.chip-btn {
+  border: 1px solid var(--borde); background: var(--sup-alta); border-radius: 7px; padding: 2px 9px; font-size: 11px; cursor: pointer;
+}
+.chip-btn:hover { border-color: var(--morado); }
+.chip-btn.primario { background: linear-gradient(135deg, var(--morado), var(--morado2)); border-color: transparent; color: #fff; }
+
+.imagen { border: 1px solid var(--borde); border-radius: 12px; padding: 3px; background: var(--sup); cursor: zoom-in; animation: entrar .3s ease both; }
+.imagen img { display: block; width: 100%; border-radius: 9px; }
+.aviso, .error {
+  font-size: 11.5px; border-radius: 9px; padding: 8px 12px; animation: entrar .2s ease both;
+}
+.aviso { background: var(--sup); color: var(--suave); border-left: 2px solid var(--acento); }
+.error { background: #1d1014; color: var(--rojo); border-left: 2px solid var(--rojo); }
+.permiso {
+  border: 1px solid var(--morado); border-radius: 14px; padding: 11px 13px; background: var(--sup-alta);
+  box-shadow: 0 0 0 4px rgba(124,58,237,.10); animation: entrar .2s ease both;
+}
+.permiso pre { font: 10.5px var(--mono); color: var(--suave); white-space: pre-wrap; word-break: break-word; margin: 6px 0 10px; max-height: 120px; overflow: auto; }
+.botones { display: flex; gap: 6px; flex-wrap: wrap; }
+.boton {
+  border: 1px solid var(--borde); background: transparent; border-radius: 10px; padding: 6px 13px; cursor: pointer; transition: background .15s, border-color .15s;
+}
+.boton:hover { background: var(--velo2); }
+.boton.primario { background: linear-gradient(135deg, var(--morado), var(--morado2)); border-color: transparent; color: #fff; font-weight: 600; }
+.boton.primario:hover { filter: brightness(1.12); }
+.boton:disabled { opacity: .45; cursor: default; }
+
+/* ------------------------------------------------------------------ escritura */
+footer { padding: 4px 12px 12px; }
+.estado { font-size: 11px; color: var(--suave); min-height: 18px; padding: 0 4px 4px; display: flex; gap: 8px; align-items: center; }
+.estado .puntos i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--acento); margin-right: 3px; animation: latir 1.2s infinite ease-in-out; }
+.estado .puntos i:nth-child(2) { animation-delay: .15s; } .estado .puntos i:nth-child(3) { animation-delay: .3s; }
+.caja {
+  display: flex; align-items: flex-end; gap: 8px; padding: 9px 9px 9px 13px; border-radius: 20px;
+  background: var(--sup); border: 1px solid var(--borde); transition: border-color .2s, box-shadow .2s;
+}
+.caja:focus-within { border-color: var(--morado); box-shadow: 0 0 0 1px rgba(124,58,237,.35), 0 0 32px rgba(124,58,237,.35); }
+.caja .col { flex: 1; min-width: 0; }
+textarea {
+  width: 100%; resize: none; border: none; outline: none; background: transparent; min-height: 22px; max-height: 140px;
+  line-height: 1.45; padding: 2px 0;
+}
+textarea::placeholder { color: var(--tenue); }
+.pie { font-size: 10px; color: var(--tenue); margin-top: 3px; }
+.enviar {
+  width: 36px; height: 36px; border-radius: 50%; border: none; flex: none; cursor: pointer; color: #fff; display: grid; place-items: center;
+  background: linear-gradient(135deg, var(--morado), var(--morado2)); box-shadow: 0 4px 18px rgba(124,58,237,.45); transition: transform .12s, filter .15s;
+}
+.enviar:hover { filter: brightness(1.15); transform: translateY(-1px); }
+.enviar.detener { background: linear-gradient(135deg, var(--rojo), var(--rojo2)); box-shadow: 0 4px 18px rgba(248,113,113,.35); }
+.enviar svg { width: 17px; height: 17px; }
+
+/* ------------------------------------------------------------------ capas flotantes */
+.velo-fondo { position: fixed; inset: 0; background: rgba(4,4,7,.55); backdrop-filter: blur(6px); z-index: 20; display: none; }
+.velo-fondo.visible { display: block; animation: aparecer .15s ease both; }
+.tarjeta-uso {
+  position: fixed; top: 58px; right: 10px; width: 300px; z-index: 30; display: none; padding: 14px 16px;
+  border: 1px solid var(--borde); border-radius: 16px; background: linear-gradient(180deg, rgba(23,21,31,.92), rgba(16,15,21,.92));
+  backdrop-filter: blur(18px); box-shadow: 0 18px 50px rgba(0,0,0,.6);
+}
+.tarjeta-uso.visible { display: block; animation: caer .18s ease both; }
+.tarjeta-uso h4 { margin: 0 0 8px; font-size: 10px; letter-spacing: 1.6px; color: var(--acento); }
+.fila-uso { margin: 9px 0; }
+.fila-uso b { font-size: 11.5px; font-weight: 600; }
+.fila-uso small { display: block; font-size: 10.5px; color: var(--suave); margin-top: 3px; }
+.barrita { height: 5px; border-radius: 3px; background: var(--pista); margin-top: 5px; overflow: hidden; }
+.barrita i { display: block; height: 100%; border-radius: 3px; transition: width .6s ease; }
+.pie-uso { border-top: 1px solid var(--borde-suave); margin-top: 10px; padding-top: 8px; font-size: 10.5px; color: var(--tenue); white-space: pre-line; }
+
+.modal {
+  position: fixed; inset: 16px 12px; z-index: 30; display: none; flex-direction: column; border-radius: 18px;
+  border: 1px solid var(--borde); background: linear-gradient(180deg, rgba(23,21,31,.96), rgba(12,11,16,.96));
+  backdrop-filter: blur(20px); box-shadow: 0 24px 60px rgba(0,0,0,.6); overflow: hidden;
+}
+.modal.visible { display: flex; animation: caer .18s ease both; }
+.modal-cab { display: flex; align-items: center; padding: 12px 12px 10px 16px; border-bottom: 1px solid var(--borde-suave); }
+.modal-cab h2 { font-size: 14px; margin: 0; flex: 1; }
+.modal-cuerpo { flex: 1; overflow-y: auto; padding: 8px 16px 12px; }
+.modal-pie { padding: 10px 16px 14px; border-top: 1px solid var(--borde-suave); display: flex; justify-content: flex-end; gap: 8px; }
+.seccion { font-size: 10px; letter-spacing: 1.5px; color: var(--acento); font-weight: 700; margin: 14px 0 6px; }
+.prov { border: 1px solid var(--borde-suave); border-radius: 12px; padding: 9px 11px; margin-bottom: 7px; background: var(--velo); }
+.prov-cab { display: flex; align-items: center; gap: 8px; }
+.prov-cab b { flex: 1; font-size: 12.5px; }
+.etiqueta { font-size: 9.5px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--borde); color: var(--suave); }
+.etiqueta.si { color: var(--ok); border-color: rgba(61,220,151,.35); }
+.prov p { margin: 4px 0 7px; font-size: 11px; color: var(--suave); }
+.prov .linea { display: flex; gap: 6px; }
+.prov input, .ajuste select {
+  flex: 1; min-width: 0; background: #0b0a0f; border: 1px solid var(--borde); border-radius: 9px; padding: 6px 9px; outline: none;
+}
+.prov input:focus, .ajuste select:focus { border-color: var(--morado); }
+.prov .resultado { font-size: 10.5px; margin-top: 5px; }
+.ajuste { margin-bottom: 10px; }
+.ajuste label { display: block; font-size: 11.5px; margin-bottom: 4px; color: var(--suave); }
+.ajuste select { width: 100%; appearance: none; }
+.lupa { position: fixed; inset: 0; z-index: 40; background: rgba(4,4,7,.88); backdrop-filter: blur(8px); display: none; place-items: center; cursor: zoom-out; padding: 16px; }
+.lupa.visible { display: grid; animation: aparecer .15s ease both; }
+.lupa img { max-width: 100%; max-height: 100%; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.7); }
+
+@keyframes entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes caer { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes girar { to { transform: rotate(360deg); } }
+@keyframes latir { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1); } }
+</style>
+</head>
+<body>
+<header>
+  <img src="/icono.png" alt="">
+  <div class="marca"><b>Chaski <span>GIS</span></b><small id="subtitulo">PARA ARCGIS</small></div>
+  <div class="espacio"></div>
+  <div class="proyecto" id="proyecto" title="Ningún proyecto conectado"><i></i><span>Sin proyecto</span></div>
+  <button class="icono" id="b-nuevo" title="Nuevo chat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+  </button>
+  <button class="icono" id="b-ajustes" title="Ajustes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+  </button>
+  <div class="anillo" id="anillo" title="Uso de tokens: aparece después del primer pedido">
+    <svg viewBox="0 0 42 42">
+      <defs>
+        <linearGradient id="g-ctx" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ab8dff"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+        <linearGradient id="g-plan" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0f8f9c"/></linearGradient>
+      </defs>
+      <circle cx="21" cy="21" r="17.5" fill="rgba(255,255,255,.028)" stroke="rgba(255,255,255,.09)" stroke-width="3.2"/>
+      <circle id="arco-ctx" cx="21" cy="21" r="17.5" stroke="url(#g-ctx)" stroke-width="3.2" stroke-dasharray="0 200"/>
+      <circle id="pista-plan" cx="21" cy="21" r="12" stroke="rgba(255,255,255,.09)" stroke-width="2.2" style="display:none"/>
+      <circle id="arco-plan" cx="21" cy="21" r="12" stroke="url(#g-plan)" stroke-width="2.2" stroke-dasharray="0 200" style="display:none"/>
+    </svg>
+    <div class="num nada" id="anillo-num">—</div>
+  </div>
+</header>
+
+<div class="barra">
+  <div class="campo"><select id="agente" title="Agente o proveedor de IA"></select></div>
+  <div class="campo"><input id="modelo" list="lista-modelos" placeholder="modelo por defecto" title="Modelo (puedes escribir otro)"><datalist id="lista-modelos"></datalist></div>
+  <button class="icono" id="b-modelos" title="Pedir la lista de modelos al proveedor">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg>
+  </button>
+</div>
+
+<main id="principal"><div class="mensajes" id="mensajes"></div></main>
+
+<footer>
+  <div class="estado" id="estado"></div>
+  <div class="caja">
+    <div class="col">
+      <textarea id="entrada" rows="1" placeholder="Pide algo, por ejemplo: «haz un buffer de 200 m a las fallas»"></textarea>
+      <div class="pie" id="pie"></div>
+    </div>
+    <button class="enviar" id="b-enviar" title="Enviar (Enter) · Shift+Enter salta de línea">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+    </button>
+  </div>
+</footer>
+
+<div class="velo-fondo" id="velo"></div>
+<div class="tarjeta-uso" id="tarjeta-uso"></div>
+<div class="modal" id="modal">
+  <div class="modal-cab"><h2>Ajustes</h2><button class="icono" id="b-cerrar" title="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+  <div class="modal-cuerpo" id="modal-cuerpo"></div>
+  <div class="modal-pie"><button class="boton" id="b-cancelar">Cancelar</button><button class="boton primario" id="b-guardar">Guardar</button></div>
+</div>
+<div class="lupa" id="lupa"><img alt=""></div>
+
+<script>
+"use strict";
+const TOKEN = new URLSearchParams(location.search).get("t") || "";
+const $ = (s) => document.querySelector(s);
+const ICONO_ENVIAR = $("#b-enviar").innerHTML;
+const ICONO_DETENER = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg>';
+let estado = null, ocupado = false, inicio = 0, reloj = null, textoEstado = "", ultimoAgente = null;
+const herramientas = {};
+
+// ------------------------------------------------------------------------------------------ utilidades
+const esc = (t) => String(t ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+async function api(ruta, datos) {
+  const r = await fetch(ruta, { method: datos === undefined ? "GET" : "POST", headers: { "X-Chaski": TOKEN, "Content-Type": "application/json" },
+    body: datos === undefined ? undefined : JSON.stringify(datos) });
+  return r.json();
+}
+function el(html) { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstElementChild; }
+function agregar(nodo) {
+  $("#mensajes").appendChild(nodo);
+  const p = $("#principal"); requestAnimationFrame(() => { p.scrollTop = p.scrollHeight; });
+  return nodo;
+}
+
+// markdown mínimo: títulos, listas, código, negritas, cursivas, enlaces y tablas simples
+function md(texto) {
+  const bloques = [], lineas = String(texto || "").replace(/\r/g, "").split("\n");
+  let i = 0;
+  const enLinea = (s) => esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  while (i < lineas.length) {
+    const l = lineas[i];
+    if (/^```/.test(l)) { const c = []; i++; while (i < lineas.length && !/^```/.test(lineas[i])) c.push(lineas[i++]); i++; bloques.push(`<pre><code>${esc(c.join("\n"))}</code></pre>`); continue; }
+    if (/^#{1,6}\s/.test(l)) { bloques.push(`<h4>${enLinea(l.replace(/^#+\s*/, ""))}</h4>`); i++; continue; }
+    if (/^\s*[-*•]\s+/.test(l)) { const it = []; while (i < lineas.length && /^\s*[-*•]\s+/.test(lineas[i])) it.push(`<li>${enLinea(lineas[i++].replace(/^\s*[-*•]\s+/, ""))}</li>`); bloques.push(`<ul>${it.join("")}</ul>`); continue; }
+    if (/^\s*\d+[.)]\s+/.test(l)) { const it = []; while (i < lineas.length && /^\s*\d+[.)]\s+/.test(lineas[i])) it.push(`<li>${enLinea(lineas[i++].replace(/^\s*\d+[.)]\s+/, ""))}</li>`); bloques.push(`<ol>${it.join("")}</ol>`); continue; }
+    if (/^\|.*\|\s*$/.test(l)) {
+      const filas = []; while (i < lineas.length && /^\|.*\|\s*$/.test(lineas[i])) filas.push(lineas[i++]);
+      const celdas = (f) => f.trim().slice(1, -1).split("|").map((c) => c.trim());
+      const cuerpo = filas.filter((f) => !/^\|[\s:|-]+\|$/.test(f.trim()));
+      bloques.push("<table>" + cuerpo.map((f, k) => "<tr>" + celdas(f).map((c) => k === 0 ? `<th>${enLinea(c)}</th>` : `<td>${enLinea(c)}</td>`).join("") + "</tr>").join("") + "</table>");
+      continue;
+    }
+    if (!l.trim()) { i++; continue; }
+    const p = []; while (i < lineas.length && lineas[i].trim() && !/^(```|#{1,6}\s|\s*[-*•]\s+|\s*\d+[.)]\s+|\|)/.test(lineas[i])) p.push(enLinea(lineas[i++]));
+    bloques.push(`<p>${p.join("<br>")}</p>`);
+  }
+  return bloques.join("");
+}
+
+// ------------------------------------------------------------------------------------------ pantalla
+function pintarEstado(e) {
+  estado = e;
+  const sel = $("#agente");
+  if (!sel.options.length) {
+    for (const g of e.opciones) {
+      const og = document.createElement("optgroup"); og.label = g.grupo;
+      for (const it of g.items) { const o = document.createElement("option"); o.value = it.id; o.textContent = it.nombre; og.appendChild(o); }
+      sel.appendChild(og);
+    }
+  }
+  sel.value = e.agente;
+  $("#modelo").value = e.modelo || "";
+  $("#modelo").placeholder = e.agente.startsWith("cli:") ? "modelo por defecto" : "elige o escribe un modelo";
+  $("#lista-modelos").innerHTML = (e.modelos || []).map((m) => `<option value="${esc(m)}">`).join("");
+  $("#b-modelos").style.visibility = e.agente.startsWith("api:") ? "visible" : "hidden";
+  $("#pie").textContent = e.pie;
+  pintarProyecto(e);
+  pintarUso(e.uso);
+  if (!$("#mensajes").children.length) bienvenida();
+}
+
+function pintarProyecto(e) {
+  const p = $("#proyecto");
+  p.classList.toggle("vivo", !!e.proyecto);
+  p.querySelector("span").textContent = e.proyecto_nombre || "Sin proyecto";
+  const hora = e.actualizado ? new Date(e.actualizado * 1000).toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" }) : "";
+  p.title = e.proyecto
+    ? `${e.nombre_programa}: ${e.proyecto}\nMapa «${e.mapa || "?"}», ${e.capas} capas · leído a las ${hora}\nPara actualizarlo, guarda en ArcGIS y vuelve a pulsar el botón de Chaski.`
+    : "Ningún proyecto conectado. En ArcGIS, abre la caja de herramientas Chaski GIS y pulsa «Abrir chat de Chaski GIS».";
+  $("#subtitulo").textContent = e.programa === "arcmap" ? "PARA ARCMAP" : e.programa === "pro" ? "PARA ARCGIS PRO" : "PARA ARCGIS";
+  document.title = `Chaski GIS · ${e.nombre_programa}`;
+}
+
+function bienvenida() {
+  const e = estado; if (!e) return;
+  const prog = e.nombre_programa;
+  const caja = el(`<div class="bienvenida" id="bienvenida">
+    <img src="/icono.png" alt="">
+    <h1>¿Qué hacemos hoy en ${esc(prog)}?</h1>
+    <p>Pídelo como se lo pedirías a un colega. ${e.proyecto ? `Ya conozco tu proyecto <b>${esc(e.proyecto_nombre)}</b> (${e.capas} capas).` : "Abre un proyecto en ArcGIS y pulsa el botón de Chaski para que lo conozca."}</p>
+    ${e.ejemplos.map((x, k) => `<button class="ejemplo" data-k="${k}"><b>${esc(x.tipo.toUpperCase())}</b><span>${esc(x.texto)}</span></button>`).join("")}
+    <div class="consejo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+    <span>Chaski lee la versión <b>guardada</b> del proyecto y deja los cambios en una copia (<i>_chaski</i>) que abres con un clic. Guarda con Ctrl+S antes de pedir.</span></div>
+  </div>`);
+  caja.querySelectorAll(".ejemplo").forEach((b) => b.onclick = () => { $("#entrada").value = e.ejemplos[+b.dataset.k].texto; autoAltura(); $("#entrada").focus(); });
+  agregar(caja);
+}
+function quitarBienvenida() { const b = $("#bienvenida"); if (b) b.remove(); }
+
+function pintarUso(u) {
+  if (!u) return;
+  const C1 = 2 * Math.PI * 17.5, C2 = 2 * Math.PI * 12;
+  $("#arco-ctx").setAttribute("stroke-dasharray", `${(u.contexto || 0) * C1} ${C1}`);
+  const hayPlan = u.plan !== null && u.plan !== undefined;
+  $("#pista-plan").style.display = $("#arco-plan").style.display = hayPlan ? "" : "none";
+  $("#arco-plan").setAttribute("stroke-dasharray", `${(u.plan || 0) * C2} ${C2}`);
+  const n = $("#anillo-num");
+  if (u.libre === null || u.libre === undefined) { n.textContent = "—"; n.className = "num nada"; $("#anillo").title = "Uso de tokens: aparece después del primer pedido. Clic para ver el detalle."; }
+  else {
+    n.textContent = Math.round(100 * u.libre); n.className = "num" + (u.libre < 0.15 ? " bajo" : u.libre < 0.4 ? " medio" : "");
+    const partes = [`Queda ${Math.round(100 * u.libre)} %`];
+    if (u.contexto != null) partes.push(`memoria del chat ${Math.round(100 * u.contexto)} % usada`);
+    if (u.plan != null) partes.push(`plan ${Math.round(100 * u.plan)} % usado`);
+    $("#anillo").title = partes.join(" · ") + ". Clic para ver el detalle.";
+  }
+  const t = $("#tarjeta-uso");
+  const color = (f, tipo) => f >= .85 ? "linear-gradient(90deg,#f87171,#b42323)" : f >= .6 ? "#fbbf24" : tipo === "plan" ? "linear-gradient(90deg,#0f8f9c,#2dd4bf)" : "linear-gradient(90deg,#7c3aed,#ab8dff)";
+  t.innerHTML = "<h4>USO DE TOKENS</h4>" + (u.filas.length ? u.filas.map((f) => `<div class="fila-uso"><b>${esc(f.titulo)}</b>
+      <div class="barrita"><i style="width:${Math.max(1.5, 100 * f.fraccion)}%;background:${color(f.fraccion, f.tipo)}"></i></div>
+      <small>${esc(f.detalle)}</small></div>`).join("") : `<div class="fila-uso"><small>Aún no hay datos. Aparecen después del primer pedido de este chat.</small></div>`)
+    + `<div class="pie-uso">${esc(u.pie ? u.pie + "\n" : "")}Solo informativo: no corta el trabajo. Un chat nuevo vacía la memoria; el plan se renueva solo.</div>`;
+}
+
+function marcarOcupado(si, desde) {
+  ocupado = si;
+  const b = $("#b-enviar");
+  b.classList.toggle("detener", si); b.innerHTML = si ? ICONO_DETENER : ICONO_ENVIAR; b.title = si ? "Detener" : "Enviar (Enter) · Shift+Enter salta de línea";
+  clearInterval(reloj);
+  if (si) { inicio = desde ? Date.now() : Date.now(); textoEstado = "Trabajando…"; reloj = setInterval(tic, 500); tic(); }
+}
+function tic() {
+  const s = Math.round((Date.now() - inicio) / 1000);
+  $("#estado").innerHTML = `<span class="puntos"><i></i><i></i><i></i></span><span>${esc(textoEstado)}</span><span style="color:var(--tenue)">${s} s</span>`;
+}
+
+// ------------------------------------------------------------------------------------------ mensajes
+function burbujaAgente(texto, parcial) {
+  const ultimo = $("#mensajes").lastElementChild;
+  if (parcial && ultimo && ultimo.classList.contains("agente")) { ultimo.crudo += texto; ultimo.querySelector(".md").innerHTML = md(ultimo.crudo); return; }
+  const n = el(`<div class="agente"><div class="quien">CHASKI</div><div class="md"></div></div>`);
+  n.crudo = texto; n.querySelector(".md").innerHTML = md(texto); agregar(n);
+}
+function filaHerramienta(d) {
+  const args = Object.entries(d.argumentos || {}).slice(0, 3).map(([k, v]) => `${k}=${JSON.stringify(v)}`.slice(0, 60)).join(", ");
+  const n = el(`<div class="herramienta"><div class="h-cab"><div class="marca-h"><div class="girando"></div></div>
+    <div class="h-texto"><div class="h-nombre">${esc(d.nombre)}</div>${args ? `<div class="h-args">${esc(args)}</div>` : ""}</div>
+    <div class="h-tiempo"></div><div class="h-flecha">▶</div></div><div class="h-detalle"></div><div class="archivos"></div></div>`);
+  n.querySelector(".h-detalle").textContent = JSON.stringify(d.argumentos || {}, null, 1);
+  n.querySelector(".h-cab").onclick = () => n.classList.toggle("abierta");
+  herramientas[d.id] = n; agregar(n);
+}
+function resultado(d) {
+  const n = herramientas[d.id];
+  if (n) {
+    const ok = !d.error;
+    n.querySelector(".marca-h").innerHTML = ok ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3ddc97" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+      : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    n.querySelector(".h-tiempo").textContent = d.segundos ? `${d.segundos.toFixed(1)} s` : "";
+    n.querySelector(".h-detalle").textContent += "\n\n→ " + (d.texto || "");
+    if (!ok) { n.classList.add("fallo", "abierta"); }
+    const caja = n.querySelector(".archivos");
+    for (const r of d.rutas || []) {
+      const nombre = r.split(/[\\/]/).pop(), ext = (nombre.split(".").pop() || "").toUpperCase();
+      const f = el(`<div class="archivo" title="${esc(r)}"><span class="ext">${esc(ext)}</span><span class="nombre">${esc(nombre)}</span>
+        <button class="chip-btn primario">Abrir</button><button class="chip-btn">Carpeta</button></div>`);
+      const [abrir, carpeta] = f.querySelectorAll("button");
+      abrir.onclick = () => api("/api/abrir", { ruta: r }).then((x) => !x.ok && aviso(x.error, true));
+      carpeta.onclick = () => api("/api/abrir", { ruta: r, carpeta: true });
+      caja.appendChild(f);
+    }
+  }
+  for (const img of d.imagenes || []) {
+    const src = `data:${img.mime || "image/png"};base64,${img.data}`;
+    const fig = el(`<div class="imagen" title="Clic para ver en grande"><img alt=""></div>`);
+    fig.querySelector("img").src = src;
+    fig.onclick = () => { $("#lupa img").src = src; $("#lupa").classList.add("visible"); };
+    agregar(fig);
+  }
+}
+function aviso(texto, error) { agregar(el(`<div class="${error ? "error" : "aviso"}"></div>`)).textContent = texto; }
+function permiso(d) {
+  const n = el(`<div class="permiso" id="perm-${esc(d.id)}"><b>¿Permitir ${esc(d.nombre)}?</b><pre></pre><div class="botones">
+    <button class="boton primario" data-d="si">Permitir</button><button class="boton" data-d="siempre">Siempre en este chat</button><button class="boton" data-d="no">No</button></div></div>`);
+  n.querySelector("pre").textContent = JSON.stringify(d.argumentos || {}, null, 1).slice(0, 1500);
+  n.querySelectorAll("button").forEach((b) => b.onclick = () => { api("/api/permiso", { id: d.id, decision: b.dataset.d }); n.querySelectorAll("button").forEach((x) => x.disabled = true); b.style.outline = "2px solid var(--acento)"; });
+  agregar(n);
+}
+
+// ------------------------------------------------------------------------------------------ eventos del servidor
+function conectar() {
+  if (new URLSearchParams(location.search).has("captura")) {  // pruebas: la conversación de una vez, sin conexión abierta
+    api("/api/historia").then((h) => h.forEach((d) => recibir({ data: JSON.stringify(d) })));
+    return;
+  }
+  const fuente = new EventSource(`/api/eventos?t=${encodeURIComponent(TOKEN)}`);
+  let yaAbierta = false;
+  fuente.onopen = () => {  // al reconectar, el servidor repite la conversación: se vuelve a pintar desde cero
+    if (yaAbierta) { $("#mensajes").innerHTML = ""; for (const k in herramientas) delete herramientas[k]; bienvenida(); }
+    yaAbierta = true;
+  };
+  fuente.onmessage = recibir;
+  fuente.onerror = () => { $("#estado").innerHTML = '<span style="color:var(--rojo)">●</span><span>Sin conexión con Chaski: vuelve a pulsar el botón en ArcGIS.</span>'; };
+}
+function recibir(m) {
+    const d = JSON.parse(m.data);
+    switch (d.tipo) {
+      case "usuario": quitarBienvenida(); agregar(el(`<div class="usuario"></div>`)).textContent = d.texto; break;
+      case "ocupado": marcarOcupado(true, d.desde); break;
+      case "estado": textoEstado = d.texto || "Trabajando…"; if (ocupado) tic(); break;
+      case "texto": burbujaAgente(d.texto, false); break;
+      case "texto_parcial": burbujaAgente(d.texto, true); break;
+      case "herramienta": filaHerramienta(d); break;
+      case "resultado": resultado(d); break;
+      case "permiso": permiso(d); break;
+      case "permiso_resuelto": { const p = document.getElementById("perm-" + d.id); if (p) p.querySelectorAll("button").forEach((x) => x.disabled = true); break; }
+      case "aviso": aviso(d.texto, false); break;
+      case "error": aviso(d.texto, true); break;
+      case "uso": pintarUso(d); break;
+      case "modelo": $("#modelo").value = d.modelo; break;
+      case "contexto": Object.assign(estado, d); pintarProyecto(estado); if ($("#bienvenida")) { quitarBienvenida(); bienvenida(); } break;
+      case "nuevo": $("#mensajes").innerHTML = ""; bienvenida(); $("#estado").textContent = ""; break;
+      case "fin": marcarOcupado(false); $("#estado").innerHTML = `<span style="color:var(--ok)">●</span><span>Listo en ${d.segundos} s${d.tokens ? " · " + d.tokens.toLocaleString("es") + " tokens" : ""}</span>`; api("/api/estado").then((e) => { $("#pie").textContent = e.pie; pintarUso(e.uso); }); break;
+    }
+}
+
+// ------------------------------------------------------------------------------------------ escritura
+function autoAltura() { const t = $("#entrada"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px"; }
+async function enviar() {
+  if (ocupado) { api("/api/detener", {}); return; }
+  const t = $("#entrada"), texto = t.value.trim(); if (!texto) return;
+  t.value = ""; autoAltura();
+  const r = await api("/api/enviar", { texto });
+  if (!r.ok) { t.value = texto; autoAltura(); }
+}
+$("#entrada").addEventListener("input", autoAltura);
+$("#entrada").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); enviar(); } });
+$("#b-enviar").onclick = enviar;
+$("#b-nuevo").onclick = () => api("/api/nuevo", {});
+$("#agente").onchange = async () => pintarEstado(await api("/api/seleccion", { agente: $("#agente").value }));
+$("#modelo").onchange = async () => { const e = await api("/api/seleccion", { modelo: $("#modelo").value }); $("#pie").textContent = e.pie; };
+$("#b-modelos").onclick = async () => {
+  const r = await api("/api/modelos", {});
+  if (r.modelos) { pintarEstado(r.estado); aviso(`${r.modelos.length} modelos con herramientas.`, false); } else aviso(r.error || "No pude pedir la lista de modelos.", true);
+};
+
+// ------------------------------------------------------------------------------------------ capas flotantes
+const velo = $("#velo");
+function cerrarTodo() { velo.classList.remove("visible"); $("#tarjeta-uso").classList.remove("visible"); $("#modal").classList.remove("visible"); }
+velo.onclick = cerrarTodo;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { cerrarTodo(); $("#lupa").classList.remove("visible"); } });
+$("#anillo").onclick = () => { const t = $("#tarjeta-uso"); const v = !t.classList.contains("visible"); cerrarTodo(); if (v) { t.classList.add("visible"); velo.classList.add("visible"); velo.style.background = "transparent"; velo.style.backdropFilter = "none"; } };
+$("#lupa").onclick = () => $("#lupa").classList.remove("visible");
+
+function abrirAjustes() {
+  const e = estado;
+  const provs = e.proveedores.filter((p) => p.requiere_clave || p.editable_base);
+  const etq = { si: ["gratis", "si"], local: ["en tu PC", ""], no: ["pago", ""] };
+  $("#modal-cuerpo").innerHTML = `
+    <div class="seccion">AGENTES DE TERMINAL</div>
+    ${e.agentes_cli.map((a) => `<div class="prov"><div class="prov-cab"><b>${esc(a.nombre)}</b><span class="etiqueta ${a.instalado ? "si" : ""}">${a.instalado ? "instalado" : "no instalado"}</span></div>
+      <p>${esc(a.nota)}${a.instalado ? "" : ` <a href="${esc(a.instalar)}" target="_blank" rel="noopener">Cómo instalarlo</a>`}</p></div>`).join("")}
+    <div class="seccion">CLAVES DE PROVEEDORES</div>
+    ${provs.map((p) => `<div class="prov" data-pid="${p.id}"><div class="prov-cab"><b>${esc(p.nombre)}</b><span class="etiqueta ${etq[p.gratis][1]}">${etq[p.gratis][0]}</span>${p.tiene_clave ? '<span class="etiqueta si">clave guardada</span>' : ""}</div>
+      <p>${esc(p.nota)}${p.url_clave ? ` <a href="${esc(p.url_clave)}" target="_blank" rel="noopener">Conseguir clave</a>` : ""}</p>
+      ${p.requiere_clave ? `<div class="linea"><input type="password" class="clave" placeholder="${p.tiene_clave ? "•••••••• (déjalo vacío para mantenerla)" : "pega tu clave aquí"}"><button class="chip-btn probar">Probar</button></div>` : ""}
+      ${p.editable_base ? `<div class="linea" style="margin-top:6px"><input class="base" value="${esc(p.base)}"></div>` : ""}
+      <div class="resultado"></div></div>`).join("")}
+    <div class="seccion">COMPORTAMIENTO</div>
+    <div class="ajuste"><label>Herramientas</label><select id="a-modo">
+      <option value="ligero">Ligero: ArcGIS y asesor; el agente activa lo demás si lo necesita (ideal para modelos gratis)</option>
+      <option value="completo">Completo: todas las herramientas desde el inicio</option></select></div>
+    <div class="ajuste"><label>Permisos</label><select id="a-permisos">
+      <option value="cambios">Preguntar antes de quitar, reemplazar o ejecutar código</option>
+      <option value="siempre">Preguntar antes de cualquier cambio</option>
+      <option value="nunca">No preguntar (confío en el agente)</option></select></div>
+    <p style="font-size:10.5px;color:var(--tenue)">Las claves se guardan solo en esta PC (carpeta .chaski_gis de tu usuario) y solo se envían al proveedor. Chaski ${esc(e.version)}.</p>`;
+  $("#a-modo").value = e.ajustes.modo_herramientas; $("#a-permisos").value = e.ajustes.permisos;
+  document.querySelectorAll(".prov .probar").forEach((b) => b.onclick = async () => {
+    const caja = b.closest(".prov"), res = caja.querySelector(".resultado"), clave = caja.querySelector(".clave").value.trim();
+    res.style.color = "var(--suave)"; res.textContent = "Probando…";
+    const r = await api("/api/modelos", { pid: caja.dataset.pid, clave: clave || null });
+    if (r.modelos) { res.style.color = "var(--ok)"; res.textContent = `Conectado: ${r.modelos.length} modelos con herramientas.`; }
+    else { res.style.color = "var(--rojo)"; res.textContent = (r.error || "No funcionó").slice(0, 300); }
+  });
+  velo.style.background = ""; velo.style.backdropFilter = "";
+  velo.classList.add("visible"); $("#modal").classList.add("visible");
+}
+$("#b-ajustes").onclick = abrirAjustes;
+$("#b-cerrar").onclick = $("#b-cancelar").onclick = cerrarTodo;
+$("#b-guardar").onclick = async () => {
+  const claves = {}, bases = {};
+  document.querySelectorAll(".prov[data-pid]").forEach((c) => {
+    const k = c.querySelector(".clave"), b = c.querySelector(".base");
+    if (k && k.value.trim()) claves[c.dataset.pid] = k.value.trim();
+    if (b) bases[c.dataset.pid] = b.value.trim();
+  });
+  pintarEstado(await api("/api/ajustes", { claves, bases, modo_herramientas: $("#a-modo").value, permisos: $("#a-permisos").value }));
+  cerrarTodo();
+};
+
+// ------------------------------------------------------------------------------------------ inicio
+api("/api/estado").then((e) => { pintarEstado(e); if (e.ocupado) marcarOcupado(true); conectar(); $("#entrada").focus(); });
+</script>
+</body>
+</html>

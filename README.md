@@ -170,6 +170,19 @@ la ventana de contexto del modelo; por dentro, el plan o el límite del proveedo
 con las ventanas de 5 horas y de la semana de Claude Code, los límites por minuto de Groq, OpenAI, OpenRouter y
 Claude, y los tokens del chat. Es solo informativo.
 
+**Chat en ArcGIS Pro y ArcMap.** ArcGIS no admite paneles de Python, así que el chat se abre desde una caja de
+herramientas: descarga `chaski_gis_arcgis_vX.zip` de [Releases](https://github.com/HeisenbergPy/Chaski-GIS/releases),
+descomprímelo en una carpeta fija y, en el panel *Catálogo*, agrega `Chaski GIS.pyt` (*Cajas de herramientas >
+Agregar caja de herramientas*). La herramienta *Abrir chat de Chaski GIS* abre una ventana al costado de la pantalla
+con el mismo chat, ya con el proyecto abierto leído (mapa activo, capas y layouts). Chaski trabaja sobre la versión
+guardada y deja los cambios en una copia `_chaski` que se abre con un clic. Para tenerla en todos los proyectos,
+agrégala a *Favoritos* y marca *Agregar a nuevos proyectos*; con clic derecho también se puede poner en la barra de
+acceso rápido.
+
+<p align="center">
+  <img src="recursos/chat-arcgis.png" alt="Ventana del chat de Chaski GIS para ArcGIS Pro" width="320">
+</p>
+
 **Con o sin el servidor.** Si el servidor de Chaski GIS está instalado (o si hay `uv` para descargarlo), el chat usa
 las 78 herramientas. Si no, trabaja en modo *QGIS directo* con las 24 herramientas de QGIS, sin instalar nada más.
 
