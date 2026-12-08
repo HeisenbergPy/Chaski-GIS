@@ -233,7 +233,7 @@ Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL
   <a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-instalacion.mp4">
     <img src="recursos/instalacion.jpg" alt="Video de instalación de Chaski GIS paso a paso" width="640">
   </a><br>
-  <sub><a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-instalacion.mp4">Mira la instalación completa (2:13): requisitos, servidor, complemento de QGIS, verificación y un mapa de prueba</a></sub>
+  <sub><a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-instalacion.mp4">Mira la instalación completa (2:25): requisitos, servidor, complemento de QGIS, verificación, el chat dentro de QGIS y un mapa de prueba</a></sub>
 </p>
 
 **Requisitos**
