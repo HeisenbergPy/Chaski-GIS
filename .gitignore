@@ -10,3 +10,4 @@ perfil/
 perfil_*/
 *.local.*
 .env
+*.pytc
