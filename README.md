@@ -5,12 +5,13 @@
   </picture>
 </p>
 
-<h3 align="center">Servidor MCP para hacer SIG desde el chat: QGIS, ArcGIS Pro, ArcMap y datos abiertos del Perú</h3>
+<h3 align="center">Chat con IA y servidor MCP para QGIS, ArcGIS Pro y ArcMap, con datos abiertos del Perú</h3>
 
 <p align="center">
   <a href="https://github.com/HeisenbergPy/Chaski-GIS/actions/workflows/pruebas.yml"><img src="https://github.com/HeisenbergPy/Chaski-GIS/actions/workflows/pruebas.yml/badge.svg" alt="Pruebas"></a>
   <a href="https://github.com/HeisenbergPy/Chaski-GIS/releases"><img src="https://img.shields.io/github/v/release/HeisenbergPy/Chaski-GIS?color=8b3dff&label=versi%C3%B3n" alt="Versión"></a>
   <img src="https://img.shields.io/badge/MCP-servidor-701fed" alt="MCP">
+  <img src="https://img.shields.io/badge/chat-11%20proveedores%20%2B%203%20agentes-701fed" alt="Chat">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white" alt="Python">
   <img src="https://img.shields.io/badge/QGIS-3.28%20a%204.x-589632?logo=qgis&logoColor=white" alt="QGIS">
   <img src="https://img.shields.io/badge/ArcGIS%20Pro-3.x-0e9f8e" alt="ArcGIS Pro">
@@ -19,34 +20,52 @@
 </p>
 
 <p align="center">
+  <a href="#2-inicio-rápido"><b>Inicio rápido</b></a>&emsp;|&emsp;
   <a href="#3-chat-dentro-de-qgis"><b>Chat en QGIS</b></a>&emsp;|&emsp;
-  <a href="#4-instalación"><b>Instalación</b></a>&emsp;|&emsp;
-  <a href="#2-ejemplo-real"><b>Ejemplo</b></a>&emsp;|&emsp;
-  <a href="#5-herramientas"><b>Herramientas</b></a>&emsp;|&emsp;
-  <a href="#7-seguridad"><b>Seguridad</b></a>&emsp;|&emsp;
+  <a href="#5-instalación"><b>Instalación</b></a>&emsp;|&emsp;
+  <a href="#6-herramientas"><b>Herramientas</b></a>&emsp;|&emsp;
+  <a href="#8-seguridad-y-privacidad"><b>Seguridad</b></a>&emsp;|&emsp;
   <a href="CHANGELOG.md"><b>Novedades</b></a>&emsp;|&emsp;
   <a href="https://andeanx.netlify.app"><b>AndeanX</b></a>
 </p>
 
 ---
 
-**Chaski GIS** conecta a Claude, ChatGPT, Gemini y otros modelos de IA (directamente desde un chat dentro de QGIS o
-desde cualquier cliente compatible con el Model Context Protocol) con los programas y los datos que usa un
-profesional SIG. Escribes lo que necesitas en lenguaje natural y Chaski lo ejecuta con
-herramientas reales: descarga capas oficiales recortadas a tu zona, procesa en QGIS o con arcpy, arma el layout y lo
-exporta, sin modificar nunca tus archivos originales.
+**Chaski GIS** permite trabajar en QGIS, ArcGIS Pro y ArcMap conversando con un modelo de inteligencia artificial. El
+pedido se escribe en lenguaje natural y Chaski lo ejecuta con herramientas reales: descarga capas oficiales recortadas
+a la zona de estudio, procesa en QGIS o con arcpy, aplica la simbología, arma el layout, lo revisa y lo exporta. Los
+archivos originales nunca se modifican.
 
-> **In English.** Chaski GIS is an MCP server that lets an AI assistant work with QGIS (live, through a local plugin),
-> ArcGIS Pro and ArcMap 10.x (through a persistent arcpy worker), your local geodata and public web sources: INGEMMET,
-> IGN, ANA, SENAMHI, CENEPRED, Copernicus DEM, Sentinel-2, ESA WorldCover and OpenStreetMap. It also works without
-> any GIS open (geoprocessing, format and coordinate conversion, terrain, spectral indices, geological cross-sections
-> that project contacts and faults at depth with apparent dip from field measurements) and
-> acts as an advisor: step-by-step plans for 17 kinds of GIS work, project ideas and cartographic advice. The QGIS
-> plugin includes its own chat panel that works with free models (Gemini, Groq, OpenRouter, GitHub Models, Mistral,
-> Ollama, LM Studio), paid APIs (Claude, OpenAI, DeepSeek) and agent CLIs (Claude Code, Codex, Gemini CLI). Every result
-> is written to a new file and every download carries a citation note. Built by [Team AndeanX](https://andeanx.netlify.app) in Peru.
+Se usa de dos formas: con el **chat integrado en QGIS**, que funciona con modelos gratuitos, de pago o locales, o
+como **servidor MCP** (Model Context Protocol) desde Claude Desktop, Claude Code, Codex, Gemini CLI, Cursor, VS Code u
+otro cliente compatible.
 
-# **1. Por qué Chaski GIS**
+> **In English.** Chaski GIS lets an AI model work in QGIS (live, through a local plugin), ArcGIS Pro and ArcMap 10.x
+> (through a persistent arcpy worker), your local geodata and public web sources: INGEMMET, IGN, ANA, SENAMHI,
+> CENEPRED, Copernicus DEM, Sentinel-2, ESA WorldCover and OpenStreetMap. The QGIS plugin ships its own chat panel that
+> works with free models (Gemini, Groq, OpenRouter, GitHub Models, Mistral), local models (Ollama, LM Studio), paid
+> APIs (Claude, OpenAI, DeepSeek) and agent CLIs (Claude Code, Codex, Gemini CLI); the same 78 tools are available to
+> any MCP client. It also works with no GIS open (geoprocessing, format and coordinate conversion, terrain, spectral
+> indices, geological cross-sections with apparent dip) and acts as an advisor for 17 kinds of GIS work. Every result
+> is written to a new file and every download carries a citation note. Built by
+> [Team AndeanX](https://andeanx.netlify.app) in Peru.
+
+**Contenido.**
+[1. Visión general](#1-visión-general) ·
+[2. Inicio rápido](#2-inicio-rápido) ·
+[3. Chat dentro de QGIS](#3-chat-dentro-de-qgis) ·
+[4. Ejemplos](#4-ejemplos) ·
+[5. Instalación](#5-instalación) ·
+[6. Herramientas](#6-herramientas) ·
+[7. Fuentes de datos](#7-fuentes-de-datos) ·
+[8. Seguridad y privacidad](#8-seguridad-y-privacidad) ·
+[9. Configuración](#9-configuración) ·
+[10. Arquitectura y pruebas](#10-arquitectura-y-pruebas) ·
+[11. Preguntas frecuentes](#11-preguntas-frecuentes) ·
+[12. Contribuir y citar](#12-contribuir-y-citar) ·
+[13. Licencia](#13-licencia)
+
+# **1. Visión general**
 
 ---
 El chaski era el mensajero del Tawantinsuyu: llevaba la información por el Qhapaq Ñan, de un extremo a otro del
@@ -62,7 +81,7 @@ los servicios geográficos públicos.
 
 | | |
 |---|---|
-| **Chat dentro de QGIS** | Un panel al costado del mapa para conversar con Gemini, Groq, OpenRouter, GitHub Models, Mistral, Ollama, Claude, OpenAI, Claude Code, Codex o Gemini CLI, con varias opciones gratuitas. |
+| **Chat dentro de QGIS** | Panel al costado del mapa con 11 proveedores de IA y 3 agentes de terminal; ocho opciones no tienen costo y dos de ellas funcionan sin internet. |
 | **Te asesora** | Dile qué quieres lograr y arma el paso a paso con fuentes, herramientas y tipo de mapa; propone ideas de proyectos y te ayuda a decidir clases, colores, escala y formatos. |
 | **Sin abrir programas** | Geoprocesos, KML, KMZ, GPX y DXF, coordenadas GMS y UTM, gráficos, pendiente, NDVI, razones de bandas, perfiles y secciones geológicas con buzamientos directamente sobre tus archivos. |
 | **Tres programas, un solo lenguaje** | QGIS 3 y 4 en vivo, ArcGIS Pro (Python 3) y ArcMap 10.x (Python 2.7). Un `.mxd` se envía solo a ArcMap. |
@@ -73,55 +92,32 @@ los servicios geográficos públicos.
 | **Rendimiento** | arcpy queda cargado: la primera orden tarda unos 20 s y las siguientes menos de 1 s. Se libera solo tras 15 min sin uso. |
 | **Trazabilidad** | Cada descarga deja un `*_fuente.txt` con URL, fecha y licencia; cada orden queda en un registro local. |
 
-# **2. Ejemplo real**
+# **2. Inicio rápido**
 
 ---
-Un mapa geológico de la Cordillera Blanca, pedido por pedido, como se lo pedirías a un colega. Cada frase activó
-herramientas de Chaski en QGIS, con datos reales de INGEMMET, Copernicus y OpenStreetMap; los tiempos son los
-medidos.
+**Opción A. Chat dentro de QGIS, sin costo.**
 
-<p align="center">
-  <img src="recursos/demo.jpg" alt="El mapa de la Cordillera Blanca armándose pedido por pedido" width="900">
-</p>
+1. Instala [uv](https://docs.astral.sh/uv/) para tener las 78 herramientas (sin uv, el chat usa las 24 de QGIS):
+   `winget install astral-sh.uv`.
+2. Descarga `chaski_gis_qgis_v*.zip` de la [última versión](https://github.com/HeisenbergPy/Chaski-GIS/releases/latest)
+   e instálalo en QGIS: *Complementos > Administrar e instalar complementos > Instalar a partir de ZIP*.
+3. Crea una clave gratuita en [Google AI Studio](https://aistudio.google.com/apikey).
+4. Pulsa el botón de Chaski GIS en la barra de herramientas, abre *Ajustes*, pega la clave en *Google Gemini* y
+   escribe tu primer pedido, por ejemplo: *¿qué capas tengo y en qué sistema de coordenadas están?*
 
-**Con tu estilo.** Al final basta un pedido más: *ármalo con mi estilo*. Chaski toma la plantilla de tu perfil
-privado y entrega el layout con tu diseño, tus colores y tu logo. Este es el estilo de los mapas de AndeanX: marco y
-coordenadas en azul, rosa de los vientos, escala en kilómetros y simbología ordenada.
+**Opción B. Desde Claude, Codex, Gemini CLI u otro cliente MCP.**
 
-<table align="center">
-  <tr>
-    <td align="center" width="50%">
-      <img src="recursos/estilo-andeanx.jpg" alt="Mapa geológico de la Cordillera Blanca con el estilo AndeanX" width="400">
-    </td>
-    <td align="center" width="50%">
-      <a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">
-        <img src="recursos/video.webp" alt="Video de lanzamiento de Chaski GIS" width="300">
-      </a><br>
-      <sub><a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">Ver el video completo (1:29, con sonido)</a></sub>
-    </td>
-  </tr>
-</table>
+```bash
+uvx --from git+https://github.com/HeisenbergPy/Chaski-GIS chaski-gis configurar lista            # programas detectados
+uvx --from git+https://github.com/HeisenbergPy/Chaski-GIS chaski-gis configurar claude-desktop   # o claude-code, codex, gemini, cursor, vscode...
+```
 
-**En QGIS y ArcGIS Pro a la vez.** El mismo pedido arma el mismo mapa en los dos programas: costa de Cañete con imagen
-Sentinel-2, relieve, geología 50k de INGEMMET con los colores de un informe de campo, estaciones desde un Excel propio,
-mapa de ubicación y detalle satelital. A la izquierda lo exporta QGIS; a la derecha, ArcGIS Pro.
+Instala también el complemento de QGIS (paso 2 de la opción A) y actívalo en *Complementos > Chaski GIS > Conectar con
+agentes externos*.
 
-<p align="center">
-  <img src="recursos/canete-qgis-pro.jpg" alt="El mismo mapa A3 exportado por QGIS y por ArcGIS Pro" width="900">
-</p>
-
-**Secciones geológicas de un punto a otro.** Pídele *hazme una sección geológica de A a B* y Chaski baja el relieve
-y la geología, corta las unidades, proyecta cada contacto en profundidad con el buzamiento aparente de tus medidas de
-campo (o del que le indiques por unidad), marca las fallas que cruza, deja los depósitos cuaternarios como un manto
-delgado y entrega PNG, SVG editable y la tabla de contactos. En este ejemplo los buzamientos son ilustrativos.
-
-<p align="center">
-  <img src="recursos/seccion-geologica.jpg" alt="Sección geológica A-A' en Cañete generada por Chaski GIS" width="900">
-</p>
-
-Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL` y se piden por su nombre
-(sección [8](#8-configuración)). El ejemplo se puede reproducir con
-[`docs/demo/cordillera_blanca.py`](docs/demo/cordillera_blanca.py).
+**Opción C. Sin QGIS ni ArcGIS abiertos.** Con el servidor configurado (opción B), las herramientas `datos_*`,
+`raster_*` y `web_*` trabajan directamente sobre tus archivos: geoprocesos, conversión de formatos y coordenadas,
+pendiente, índices espectrales, perfiles, secciones geológicas y descargas de datos oficiales.
 
 # **3. Chat dentro de QGIS**
 
@@ -179,7 +175,57 @@ chaski-gis configurar claude-desktop     # o codex, gemini, cursor, vscode, wind
 chaski-gis --http --puerto 8765          # para clientes que se conectan por HTTP (solo en esta PC)
 ```
 
-# **4. Instalación**
+# **4. Ejemplos**
+
+---
+Un mapa geológico de la Cordillera Blanca, pedido por pedido, como se lo pedirías a un colega. Cada frase activó
+herramientas de Chaski en QGIS, con datos reales de INGEMMET, Copernicus y OpenStreetMap; los tiempos son los
+medidos.
+
+<p align="center">
+  <img src="recursos/demo.jpg" alt="El mapa de la Cordillera Blanca armándose pedido por pedido" width="900">
+</p>
+
+**Con tu estilo.** Al final basta un pedido más: *ármalo con mi estilo*. Chaski toma la plantilla de tu perfil
+privado y entrega el layout con tu diseño, tus colores y tu logo. Este es el estilo de los mapas de AndeanX: marco y
+coordenadas en azul, rosa de los vientos, escala en kilómetros y simbología ordenada.
+
+<table align="center">
+  <tr>
+    <td align="center" width="50%">
+      <img src="recursos/estilo-andeanx.jpg" alt="Mapa geológico de la Cordillera Blanca con el estilo AndeanX" width="400">
+    </td>
+    <td align="center" width="50%">
+      <a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">
+        <img src="recursos/video.webp" alt="Video de lanzamiento de Chaski GIS" width="300">
+      </a><br>
+      <sub><a href="https://github.com/HeisenbergPy/Chaski-GIS/releases/latest/download/chaski-gis-lanzamiento.mp4">Ver el video completo (1:29, con sonido)</a></sub>
+    </td>
+  </tr>
+</table>
+
+**En QGIS y ArcGIS Pro a la vez.** El mismo pedido arma el mismo mapa en los dos programas: costa de Cañete con imagen
+Sentinel-2, relieve, geología 50k de INGEMMET con los colores de un informe de campo, estaciones desde un Excel propio,
+mapa de ubicación y detalle satelital. A la izquierda lo exporta QGIS; a la derecha, ArcGIS Pro.
+
+<p align="center">
+  <img src="recursos/canete-qgis-pro.jpg" alt="El mismo mapa A3 exportado por QGIS y por ArcGIS Pro" width="900">
+</p>
+
+**Secciones geológicas de un punto a otro.** Pídele *hazme una sección geológica de A a B* y Chaski baja el relieve
+y la geología, corta las unidades, proyecta cada contacto en profundidad con el buzamiento aparente de tus medidas de
+campo (o del que le indiques por unidad), marca las fallas que cruza, deja los depósitos cuaternarios como un manto
+delgado y entrega PNG, SVG editable y la tabla de contactos. En este ejemplo los buzamientos son ilustrativos.
+
+<p align="center">
+  <img src="recursos/seccion-geologica.jpg" alt="Sección geológica A-A' en Cañete generada por Chaski GIS" width="900">
+</p>
+
+Tus plantillas nunca se suben al repositorio: viven en tu carpeta `CHASKI_PERFIL` y se piden por su nombre
+(sección [9](#9-configuración)). El ejemplo se puede reproducir con
+[`docs/demo/cordillera_blanca.py`](docs/demo/cordillera_blanca.py).
+
+# **5. Instalación**
 
 ---
 <p align="center">
@@ -261,7 +307,7 @@ El complemento también puede copiarse desde [`qgis_plugin/chaski_gis`](qgis_plu
 
 </details>
 
-# **5. Herramientas**
+# **6. Herramientas**
 
 ---
 78 herramientas en siete grupos. Cada una declara si solo lee, si crea archivos nuevos o si puede modificar algo, para
@@ -271,7 +317,7 @@ que el cliente pida confirmación solo cuando corresponde.
 |---|---:|---|
 | **Asesor** `chaski_*` | 6 | "¿cómo hago un mapa de susceptibilidad?", "dame ideas de tesis de minería", "¿cuántas clases uso?" |
 | **Datos locales** `datos_*` | 13 | "¿Qué hay en D:\Proyecto?", "une el Excel del censo a los distritos por ubigeo", "convierte mis estaciones (Excel en UTM) a puntos" |
-| **Raster sin programas** `raster_*` | 6 | "pendiente media por unidad geológica", "NDVI de esta imagen", "perfil A-A' con la geología" |
+| **Raster sin programas** `raster_*` | 7 | "pendiente media por unidad geológica", "NDVI de esta imagen", "perfil A-A' con la geología" |
 | **Web** `web_*` | 11 | "baja la geología 50k de esta zona", "busca Sentinel-2 de mayo sin nubes", "baja el DEM en UTM 17 Sur", "trae los ríos de OpenStreetMap" |
 | **QGIS en vivo** `qgis_*` | 24 | "carga el WMS de SENAMHI", "calcula la pendiente", "colorea la litología por unidad", "arma un A4 con leyenda y grilla y expórtalo" |
 | **ArcGIS Pro y ArcMap** `arcgis_*` | 16 | "Buffer de 200 m a las fallas", "arma el proyecto en Pro con mi plantilla", "colorea la geología por unidad y expórtalo" |
@@ -345,7 +391,7 @@ que el cliente pida confirmación solo cuando corresponde.
 trabajos más frecuentes. Los recursos `chaski://fuentes` (catálogo) y `chaski://guia` (convenciones de zona y UTM)
 le dan contexto sin gastar llamadas.
 
-# **6. Fuentes de datos**
+# **7. Fuentes de datos**
 
 ---
 | Fuente | Contenido | Acceso | Licencia |
@@ -365,7 +411,7 @@ le dan contexto sin gastar llamadas.
 El catálogo vive en [`src/chaski_gis/catalogo/fuentes.yaml`](src/chaski_gis/catalogo/fuentes.yaml). Un flujo de
 GitHub Actions comprueba cada semana que los servicios sigan respondiendo.
 
-# **7. Seguridad**
+# **8. Seguridad y privacidad**
 
 ---
 - **Sin sobrescritura.** Cada resultado se guarda en un archivo nuevo (`_unido`, `_actualizado`, `_1`) y los cambios
@@ -378,12 +424,16 @@ GitHub Actions comprueba cada semana que los servicios sigan respondiendo.
   `CHASKI_PERMITIR_PYTHON=1`.
 - **Chat con permisos.** El chat pide confirmación antes de herramientas que quitan, reemplazan o ejecutan código, y
   las claves de los proveedores se guardan solo en el perfil de QGIS de tu equipo.
-- **Sin telemetría.** Nada se envía a servidores propios. El registro de órdenes queda en tu equipo
+- **Sin telemetría.** Nada se envía a servidores de AndeanX. El registro de órdenes queda en tu equipo
   (`~/.chaski_gis/chaski_gis.log`).
+- **Qué ve el proveedor de IA.** Con un modelo en la nube, el proveedor recibe tus mensajes, el resumen del proyecto
+  (nombres de capas y CRS, desactivable en los ajustes del chat), los resultados de las herramientas y, si el modelo
+  tiene visión, las capturas del mapa; los trata según sus propias condiciones de uso. Con Ollama o LM Studio nada
+  sale de tu equipo. Para datos confidenciales, usa un modelo local.
 
 Para reportar una vulnerabilidad, consulta [`SECURITY.md`](SECURITY.md).
 
-# **8. Configuración**
+# **9. Configuración**
 
 ---
 | Variable | Uso |
@@ -405,7 +455,7 @@ plantilla `.qpt`, los elementos con id `titulo`, `subtitulo`, `autor`, `fuente` 
 automáticamente; la leyenda muestra solo las capas pedidas y la escala y la grilla se ajustan a la zona. La plantilla
 se puede pedir por su nombre (`plantilla="mi_a4_vertical"`) y `estilo_perfil` lista las que tienes.
 
-# **9. Arquitectura y pruebas**
+# **10. Arquitectura y pruebas**
 
 ---
 ```
@@ -450,10 +500,68 @@ El panel de chat se prueba dentro de QGIS con un proveedor simulado y el canal l
 "C:\Program Files\QGIS 3.44\bin\python-qgis-ltr.bat" pruebas/probar_panel.py <carpeta_salida>
 ```
 
-Probado en Windows 11 con QGIS 3.44 y 4.2, ArcGIS Pro 3.6 y ArcMap 10.8. Lo que viene está en la
-[hoja de ruta](docs/HOJA_DE_RUTA.md).
+**Compatibilidad probada.**
 
-# **10. Contribuir y citar**
+| Componente | Versiones | Estado |
+|---|---|---|
+| Sistema operativo | Windows 11 | Probado (ArcGIS solo existe en Windows) |
+| QGIS | 3.44 LTR (Qt5) y 4.2 (Qt6) | Probado: arnés de 32 órdenes y prueba del panel de chat |
+| ArcGIS Pro / ArcMap | 3.6 / 10.8 | Probado con el trabajador arcpy |
+| Agentes de terminal | Claude Code 2.1, Codex 0.146 | Probados de punta a punta desde el chat |
+| Gemini CLI | Versión actual | Adaptador según su documentación; pendiente de prueba en Windows |
+| Proveedores por API | Formatos de OpenAI y Anthropic | Probados con servidores simulados en las pruebas automáticas |
+
+Lo que viene está en la [hoja de ruta](docs/HOJA_DE_RUTA.md).
+
+# **11. Preguntas frecuentes**
+
+---
+<details>
+<summary><b>¿Cuánto cuesta?</b></summary>
+
+Chaski GIS es gratuito y de código abierto. El costo depende del modelo de IA: Gemini, Groq, OpenRouter (modelos
+`:free`), GitHub Models y Mistral tienen planes gratuitos con límites de uso, y Ollama o LM Studio corren en tu equipo
+sin costo. Claude Code y Codex usan tu suscripción; las APIs de Claude, OpenAI y DeepSeek se pagan por uso.
+</details>
+
+<details>
+<summary><b>¿Necesito saber programar?</b></summary>
+
+No. Los pedidos se escriben en lenguaje natural y el chat muestra cada herramienta que se ejecuta. Saber SIG sí ayuda
+a pedir con precisión y a revisar el resultado, que siempre debe validar un especialista.
+</details>
+
+<details>
+<summary><b>¿Qué modelo conviene usar?</b></summary>
+
+Para empezar sin costo, Gemini Flash con una clave de Google AI Studio. Para trabajos largos (varias capas, layout y
+exportación), un modelo grande rinde mejor. Con modelos locales, elige uno que admita herramientas (por ejemplo, Qwen 3
+o Llama 3.1) y deja el chat en modo ligero.
+</details>
+
+<details>
+<summary><b>¿Mis datos salen de mi computadora?</b></summary>
+
+Los archivos no se suben a ningún servidor de AndeanX. Lo que el modelo necesita para responder (mensajes, nombres de
+capas, resultados de las herramientas y capturas del mapa) sí llega al proveedor de IA que elijas. Con un modelo local
+(Ollama o LM Studio) todo queda en tu equipo. Detalle en la sección [8](#8-seguridad-y-privacidad).
+</details>
+
+<details>
+<summary><b>¿Puede dañar mis datos?</b></summary>
+
+Cada resultado se guarda en un archivo nuevo y los proyectos se modifican en una copia. Las herramientas que quitan
+o reemplazan algo piden permiso en el chat, y el código Python libre está desactivado por defecto.
+</details>
+
+<details>
+<summary><b>¿Funciona en macOS o Linux?</b></summary>
+
+El servidor y el chat están escritos en Python y no dependen de Windows, pero hasta ahora solo se han probado en
+Windows 11. Las herramientas de ArcGIS requieren Windows.
+</details>
+
+# **12. Contribuir y citar**
 
 ---
 Las contribuciones son bienvenidas: nuevas fuentes de datos, herramientas y correcciones. Revisa
@@ -463,7 +571,7 @@ Las contribuciones son bienvenidas: nuevas fuentes de datos, herramientas y corr
 Si Chaski GIS te sirvió en una tesis, un informe o una publicación, puedes citarlo con el botón *Cite this repository*
 de GitHub (archivo [`CITATION.cff`](CITATION.cff)).
 
-# **11. Licencia**
+# **13. Licencia**
 
 ---
 **Chaski GIS by AndeanX**, creado por Team AndeanX. Copyright 2026 Team AndeanX.
