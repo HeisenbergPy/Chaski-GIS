@@ -1,7 +1,7 @@
 """Prueba del chat dentro de QGIS (sin ventana): proveedor simulado + canal local real + captura del panel.
 
 Uso: <python de QGIS> pruebas/probar_panel.py <carpeta_salida>
-     (CHASKI_CONEXION en una carpeta de prueba; el panel no aparece en pantalla)
+     (usa su propio canal en <carpeta_salida>/conexion; el panel no aparece en pantalla)
 
 El modelo simulado pide qgis_capas y qgis_ver_mapa en modo QGIS directo: así se prueba el hilo del agente, el
 canal local (las órdenes corren en el hilo principal de QGIS), las imágenes en el chat y el permiso en pantalla."""
@@ -12,6 +12,8 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+# canal propio dentro de la carpeta de salida: nunca reescribir el conexion.json del QGIS abierto del usuario
+os.environ.setdefault("CHASKI_CONEXION", os.path.join(os.path.abspath(sys.argv[1]), "conexion"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "qgis_plugin"))
 
 from qgis.core import QgsApplication, QgsFeature, QgsGeometry, QgsPointXY, QgsProject, QgsVectorLayer  # noqa: E402
